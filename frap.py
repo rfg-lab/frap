@@ -45,15 +45,18 @@ class PJSPlugin(PJSPluginABC):
     PLOT_STYLE_VALUE_BM: str = 'box'  # 'box' or 'violin'
     LINE_WIDTH_BM: int = 3
 
+    ROI_FILE_NAME: str = 'annotations_fraproi'
+    BG_FILE_NAME: str = 'annotations_background'
+
     # Read all data and compile into DataFrames.
     COMPILE_DATA_FLAG_BM: bool = True
     NTP_BM: int = 308
 
     CI_VALUE_BM = 68  # 68% confidence interval can be used to show standard error of the mean: https://github.com/mwaskom/seaborn/issues/1427
 
-    ABS_MEASUREMENTS = ['distance (\u03BCm)']
-    BOX_PLOT_MEASUREMENTS: List[str] = ['relaxation time (s)', 'stress-elasticity (\u03BCm)', 'initial velocity (\u03BCm/s)']
-    CORRELATION_MEASUREMENTS: List[str]  = ['correlation data vs. Kelvin-Voigt model']
+    ABS_MEASUREMENTS: str = ['fluorescence (a.u.)']  # ['distance (\u03BCm)']
+    BOX_PLOT_MEASUREMENTS: List[str] = []  # ['relaxation time (s)', 'stress-elasticity (\u03BCm)', 'initial velocity (\u03BCm/s)']
+    CORRELATION_MEASUREMENTS: List[str] = []  # ['correlation data vs. Kelvin-Voigt model']
     COLUMN_LIST_BM: List[str] = ['experimental group', 'experiment index', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS+CORRELATION_MEASUREMENTS
 
     # time in seconds necessary to ablate and acquire the first image after ablation
@@ -165,6 +168,10 @@ class PJSPlugin(PJSPluginABC):
         self.num_slices_fit: Optional[int] = parameters.get('num_slices_fit', PJSPlugin.NUM_SLICES_FIT)
         # Minimum decent correlation.
         self.r_min: float = parameters.get('r_min', PJSPlugin.R_MIN)
+        # ROI annotations file name.
+        self.roi_annotations_filename: str = parameters.get('roi_annotations_filename', PJSPlugin.ROI_FILE_NAME)
+        # Background annotations file name.
+        self.bg_annotations_filename: str = parameters.get('bg_annotations_filename', PJSPlugin.BG_FILE_NAME)
 
         # Generate and display plots.
         self.plot_flag: bool = parameters.get(
@@ -203,6 +210,8 @@ class PJSPlugin(PJSPluginABC):
         prev_wd: str = os.getcwd()
 
         for folder_list in self.all_dirs:
+            # Look for image file and load it.
+            
             for ii, annotations_file in enumerate(folder_list):
                 print(
                     f"Analyzing movie {ii + 1}/{len(folder_list)} ... ", end="")
@@ -216,11 +225,11 @@ class PJSPlugin(PJSPluginABC):
                 full_script_file_name = os.path.join(
                     file_path, file_name + self.script_filename_appendix)
 
-                # Load annotation file (and image if intensity measurements are happening).
-                if os.path.isfile(annotations_file) and ext == PyJAMAS.data_extension:
+                # Load ROI annotation file.
+                if os.path.isfile(annotations_file) and file_name == self.roi_annotations_filename and ext == PyJAMAS.data_extension:
                     self.pjs.io.cbLoadAnnotations(
                         [annotations_file], image_file='')
-                elif os.path.isfile(annotations_file) and ext == PyJAMAS.matlab_extension:
+                elif os.path.isfile(annotations_file) and file_name == self.roi_annotations_filename and ext == PyJAMAS.matlab_extension:
                     self.pjs.io.cbImportSIESTAAnnotations(
                         [annotations_file], image_file='')
                 else:
@@ -229,22 +238,22 @@ class PJSPlugin(PJSPluginABC):
                 # Find indexes of first and last slice with fiducials.
                 first: int = 0
 
-                for slice in self.pjs.fiducials:
+                for slice in self.pjs.polylines:
                     if slice == []:
                         first += 1
                     else:
                         break
 
-                last: int = len(self.pjs.fiducials) - 1
+                last: int = len(self.pjs.polylines) - 1
 
-                for slice in self.pjs.fiducials[-1::-1]:
+                for slice in self.pjs.polylines[-1::-1]:
                     if slice == []:
                         last -= 1
                     else:
                         break
 
-                # self.measure_movie_recoil measures the recoil velocity and models the results
-                self.measure_movie_recoil(first, last, full_analysis_file_name)
+                # self.measure_frap_roi measures pixel values and fits the results
+                self.measure_frap_roi(first, last, full_analysis_file_name)
 
                 # Analysis script saved here so that we know where each analysis result file came from.
                 if self.save_results:
@@ -260,13 +269,12 @@ class PJSPlugin(PJSPluginABC):
 
         return True
 
-    def measure_movie_recoil(self, first_index: int = -1, last_index: int = -1,  filename: Optional[str] = None) -> Optional[Dict]:
+    def measure_frap_roi(self, first_index: int = -1, last_index: int = -1,  filename: Optional[str] = None) -> Optional[Dict]:
         # All the parameters you need are read in _read_parameters (xy_res, t_res, index_time_zero)
-        # Implement cut_analysis here.
+        # Implement measurements here.
 
         theresults: Dict = {}
 
-        # Create and open dialog for measuring polygons.
         if filename == '' or filename is False or filename is None or \
                 first_index is False or first_index is None or last_index is False or last_index is None:
             return theresults
@@ -282,10 +290,10 @@ class PJSPlugin(PJSPluginABC):
 
         if  theresults is None:
             print(
-                f"The annotation file at {os.path.dirname(filename)} contains an abnormal number of fiducials and has not been used.")
+                f"There is a problem measuring {os.path.dirname(filename)}, it has been skipped.")
             return None
 
-        # If a file name was entered, save the data.
+        # If a file name was provided, save the data.
         if filename != '':
             theresults.to_csv(filename)
 
@@ -296,9 +304,9 @@ class PJSPlugin(PJSPluginABC):
         return theresults
 
     def _do_measure(self, slices: numpy.ndarray) -> Optional[pd.DataFrame]:
-        # Returns a pandas DataFrame in which columns represent time points and rows correspond to ablation measurements.
+        # Returns a pandas DataFrame in which columns represent time points and rows correspond to FRAP measurements.
         # :param slices: slice indexes -start at 0-.
-        # :return: data frame with the measurements, or None there aren't at least two fiducials in the indicated slices.
+        # :return: data frame with the measurements, or None if there was a problem.
 
         row_names: List[str] = self.column_list[2:]
 
