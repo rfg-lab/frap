@@ -21,7 +21,7 @@ from pyjamas.rutils import RUtils
 
 
 class PJSPlugin(PJSPluginABC):
-    BATCH_MEASURE_SCRIPT: str = f"import sys\nsys.path.extend(['{PyJAMAS.folder.rstrip('/pyjamas')}'])\nfrom pyjamas.pjscore import PyJAMAS\na = PyJAMAS()\na.plugin_list[[i for i, aplugin in enumerate(a.plugin_list) if aplugin.name()=='Recoil velocity' ][0]].run(parameters)"
+    BATCH_MEASURE_SCRIPT: str = f"import sys\nsys.path.extend(['{PyJAMAS.folder.rstrip('/pyjamas')}'])\nfrom pyjamas.pjscore import PyJAMAS\na = PyJAMAS()\na.plugin_list[[i for i, aplugin in enumerate(a.plugin_list) if aplugin.name()=='FRAP' ][0]].run(parameters)"
 
     DIRS_BM: List[str] = ['', '']
     ANALYZE_FLAG_BM: bool = True
@@ -36,8 +36,8 @@ class PJSPlugin(PJSPluginABC):
     IMAGE_EXTENSION_BM: str = '.tif'
     T_RES_BM: float = 4  # Time resolution in seconds.
     XY_RES_BM: float = 16 / (60 * 1.5)  # Spatial resolution in microns.
-    INDEX_TIME_ZERO_BM: int = 1  # index = 0 would mean that the last time point before ablation is the first one in the movie.
-    NUM_SLICES_FIT: Optional[int] = None  # How many time points after ablation to use for fitting. None for all available time points.
+    INDEX_TIME_ZERO_BM: int = 1  # index = 0 would mean that the last time point before photobleaching is the first one in the movie.
+    NUM_SLICES_FIT: Optional[int] = None  # How many time points after photobleaching to use for fitting. None for all available time points.
     R_MIN: float = 0.0  # Minimum correlation to consider fitting results usable.
     PLOT_FLAG_BM: bool = False  # Generate and display plots.
     GROUP_LABELS_BM: List[str] = ['group 1', 'group 2']
@@ -45,8 +45,8 @@ class PJSPlugin(PJSPluginABC):
     PLOT_STYLE_VALUE_BM: str = 'box'  # 'box' or 'violin'
     LINE_WIDTH_BM: int = 3
 
-    ROI_FILE_NAME: str = 'annotations_fraproi'
-    BG_FILE_NAME: str = 'annotations_background'
+    ROI_FILE_NAME: str = 'annotations_fraproi'  # the roi annotation file name must contain this string (but it could be longer)
+    BG_FILE_NAME: str = 'annotations_background'  # the background annotation file name must contain this string (but it could be longer)
 
     # Read all data and compile into DataFrames.
     COMPILE_DATA_FLAG_BM: bool = True
@@ -54,16 +54,14 @@ class PJSPlugin(PJSPluginABC):
 
     CI_VALUE_BM = 68  # 68% confidence interval can be used to show standard error of the mean: https://github.com/mwaskom/seaborn/issues/1427
 
-    ABS_MEASUREMENTS: str = ['fluorescence (a.u.)']  # ['distance (\u03BCm)']
+    ABS_MEASUREMENTS: str = ['roi fluorescence (a.u.)', 'bg fluorescence (a.u.)', 'image mean (a.u.)', 'image mode (a.u.)', 'normalized fluorescence (dimensionless)']  # ['distance (\u03BCm)']
     BOX_PLOT_MEASUREMENTS: List[str] = []  # ['relaxation time (s)', 'stress-elasticity (\u03BCm)', 'initial velocity (\u03BCm/s)']
     CORRELATION_MEASUREMENTS: List[str] = []  # ['correlation data vs. Kelvin-Voigt model']
     COLUMN_LIST_BM: List[str] = ['experimental group', 'experiment index', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS+CORRELATION_MEASUREMENTS
 
-    # time in seconds necessary to ablate and acquire the first image after ablation
-    ABLATION_TIME: float = 5
 
     def name(self) -> str:
-        return 'FRAP analysis'
+        return 'FRAP'
 
     def run(self, parameters: dict) -> bool:
         continue_flag: bool = True
@@ -109,7 +107,7 @@ class PJSPlugin(PJSPluginABC):
         return True
 
     def _param_str(self) -> str:
-        param_str: str = f"{{\n\t'folders': {self.folders},  # list with full paths to folders containing data subfolders.\n\t'names': {self.group_labels},  # name for experimental groups.\n\t'analyze_flag': {self.analyze_flag},  # True if data must be analyzed, False to read previous analysis results.\n\t'analysis_filename_appendix': '{self.analysis_filename_appendix}',  # appendix to add to each file name to create a new file storing the analysis results.\n\t'save_results': {self.save_results},  # True to save results to disk, False otherwise.\n\t'results_folder': '{self.results_folder}',  # path to folder where combined results should be stored.\n\t't_res': {self.t_res},  # temporal resolution in seconds.\n\t'ablation_time': {self.ablation_time},  # time necessary to ablate and acquire the first image after ablation in seconds.\n\t'xy_res': {self.xy_res},  # spatial resolution in microns.\n\t'index_time_zero': {self.index_time_zero},  # index of the last time point before ablation (e.g. if two images were acquired before ablation, this should be 1).\n\t'num_slices_fit': {self.num_slices_fit},  # Number of slices after index_time_zero to use for fitting. None if all available slices.\n\t'r_min': {self.r_min},  # Minimum correlation coefficient between data distance data and Kelvin-Voigt model to consider a good fit.\n\t'plot_flag': {self.plot_flag},  # True to generate and display plots, False otherwise.\n\t'err_style_value': '{self.err_style_value}',  # 'band' or 'bars'.\n\t'ci_value': {self.ci_value},   # confidence interval for the error (integer, 68 is the sem), or 'sd' for the standard deviation.\n\t'plot_style_value': '{self.plot_style_value}',  # 'box' for a box-whisker plot, 'violin'  for a violin plot.\n\t'line_width': {self.line_width},  # width in pixels of the lines in plots.\n}}"
+        param_str: str = f"{{\n\t'folders': {self.folders},  # list with full paths to folders containing data subfolders.\n\t'names': {self.group_labels},  # name for experimental groups.\n\t'analyze_flag': {self.analyze_flag},  # True if data must be analyzed, False to read previous analysis results.\n\t'analysis_filename_appendix': '{self.analysis_filename_appendix}',  # appendix to add to each file name to create a new file storing the analysis results.\n\t'save_results': {self.save_results},  # True to save results to disk, False otherwise.\n\t'results_folder': '{self.results_folder}',  # path to folder where combined results should be stored.\n\t't_res': {self.t_res},  # temporal resolution in seconds.\n\t'xy_res': {self.xy_res},  # spatial resolution in microns.\n\t'index_time_zero': {self.index_time_zero},  # index of the last time point before photobleaching (e.g. if two images were acquired before photobleaching, this should be 1).\n\t'num_slices_fit': {self.num_slices_fit},  # Number of slices after index_time_zero to use for fitting. None if all available slices.\n\t'r_min': {self.r_min},  # Minimum correlation coefficient between FRAP data and exponential model to consider a good fit.\n\t'plot_flag': {self.plot_flag},  # True to generate and display plots, False otherwise.\n\t'err_style_value': '{self.err_style_value}',  # 'band' or 'bars'.\n\t'ci_value': {self.ci_value},   # confidence interval for the error (integer, 68 is the sem), or 'sd' for the standard deviation.\n\t'plot_style_value': '{self.plot_style_value}',  # 'box' for a box-whisker plot, 'violin' for a violin plot.\n\t'line_width': {self.line_width},  # width in pixels of the lines in plots.\n}}"
 
         return param_str
 
@@ -121,18 +119,6 @@ class PJSPlugin(PJSPluginABC):
         PJSPlugin.DIRS_BM = self.folders
         self.group_labels: List[str] = parameters.get('names', PJSPlugin.GROUP_LABELS_BM)
         PJSPlugin.GROUP_LABELS_BM = self.group_labels
-
-        self.all_dirs: List = []
-        self.all_labels: List = []
-
-        for ii, afolder in enumerate(self.folders):
-            if afolder == '' or not os.path.isdir(afolder):
-                self.pjs.statusbar.showMessage(f'{afolder} is not a folder.')
-                continue
-            new_dirs: List[str] = RUtils.extract_file_paths(
-                afolder, [PyJAMAS.data_extension, PyJAMAS.matlab_extension])
-            self.all_dirs.append(new_dirs)
-            self.all_labels.append([self.group_labels[ii] for x in range(len(new_dirs))])
 
         self.analyze_flag: bool = parameters.get(
             'analyze_flag', PJSPlugin.ANALYZE_FLAG_BM)
@@ -160,7 +146,7 @@ class PJSPlugin(PJSPluginABC):
         # Spatial resolution in microns.
         self.xy_res: float = parameters.get('xy_res', PJSPlugin.XY_RES_BM)
         PJSPlugin.XY_RES_BM = self.xy_res
-        # Points at the time point before ablation  (e.g. == 1 if two images before ablation).
+        # Points at the time point before photobleaching  (e.g. == 1 if two images before photobleaching).
         self.index_time_zero: int = parameters.get(
             'index_time_zero', PJSPlugin.INDEX_TIME_ZERO_BM)
         PJSPlugin.INDEX_TIME_ZERO_BM = self.index_time_zero
@@ -172,6 +158,30 @@ class PJSPlugin(PJSPluginABC):
         self.roi_annotations_filename: str = parameters.get('roi_annotations_filename', PJSPlugin.ROI_FILE_NAME)
         # Background annotations file name.
         self.bg_annotations_filename: str = parameters.get('bg_annotations_filename', PJSPlugin.BG_FILE_NAME)
+
+        # Find out the roi, bg and image files.
+        self.all_rois: List = []
+        self.all_bgs: List = []
+        self.all_images: List = []
+        self.all_labels: List = []
+        
+        for ii, afolder in enumerate(self.folders):
+            if afolder == '' or not os.path.isdir(afolder):
+                self.pjs.statusbar.showMessage(f'{afolder} is not a folder.')
+                continue
+
+            new_annotations: List[str] = RUtils.extract_file_paths(
+                afolder, [PyJAMAS.data_extension, PyJAMAS.matlab_extension])
+            
+            new_rois = [x for x in new_annotations if self.roi_annotations_filename in x]
+            new_bgs = [x for x in new_annotations if self.bg_annotations_filename in x]
+
+            self.all_rois.append(new_rois)
+            self.all_bgs.append(new_bgs)
+            self.all_labels.append([self.group_labels[ii] for x in range(len(new_rois))])
+
+            new_images: List[str] = RUtils.extract_file_paths(afolder, PyJAMAS.image_extensions)
+            self.all_images.append([x for x in new_images])
 
         # Generate and display plots.
         self.plot_flag: bool = parameters.get(
@@ -191,16 +201,12 @@ class PJSPlugin(PJSPluginABC):
         self.column_list: List[str] = PJSPlugin.COLUMN_LIST_BM
         self.ci_value: str = parameters.get('ci_value', PJSPlugin.CI_VALUE_BM)
         PJSPlugin.CI_VALUE_BM = self.ci_value
-        self.ablation_time: float = parameters.get(
-            'ablation_time', PJSPlugin.ABLATION_TIME)
-        PJSPlugin.ABLATION_TIME = self.ablation_time
         self.t = numpy.nan * numpy.zeros(self.ntp)
         self.t[0:self.index_time_zero +
                1] = numpy.arange(self.index_time_zero+1) - self.index_time_zero
         self.t[self.index_time_zero +
                1:] = numpy.arange(self.ntp-self.index_time_zero-1)
         self.t *= self.t_res
-        self.t[self.index_time_zero+1:] += self.ablation_time
 
         return True
 
@@ -209,14 +215,15 @@ class PJSPlugin(PJSPluginABC):
         prev_image: numpy.ndarray = self.pjs.slices.copy()
         prev_wd: str = os.getcwd()
 
-        for folder_list in self.all_dirs:
+        for theimages, therois, thebgs in zip(self.all_images, self.all_rois, self.all_bgs):
             # Look for image file and load it.
-            
-            for ii, annotations_file in enumerate(folder_list):
+            for ii, image_file in enumerate(theimages):
                 print(
-                    f"Analyzing movie {ii + 1}/{len(folder_list)} ... ", end="")
+                    f"Analyzing movie {ii + 1}/{len(theimages)} ... ", end="")
+                
+                self.pjs.io.cbLoadTimeSeries(image_file)
 
-                file_path, full_file_name = os.path.split(annotations_file)
+                file_path, full_file_name = os.path.split(image_file)
                 file_name, ext = os.path.splitext(full_file_name)
 
                 # Create analysis file path.
@@ -225,17 +232,21 @@ class PJSPlugin(PJSPluginABC):
                 full_script_file_name = os.path.join(
                     file_path, file_name + self.script_filename_appendix)
 
-                # Load ROI annotation file.
-                if os.path.isfile(annotations_file) and file_name == self.roi_annotations_filename and ext == PyJAMAS.data_extension:
-                    self.pjs.io.cbLoadAnnotations(
-                        [annotations_file], image_file='')
-                elif os.path.isfile(annotations_file) and file_name == self.roi_annotations_filename and ext == PyJAMAS.matlab_extension:
-                    self.pjs.io.cbImportSIESTAAnnotations(
-                        [annotations_file], image_file='')
-                else:
-                    continue
+                # Load ROI and bg annotation files.
+                theannotations = [therois[ii], thebgs[ii]]
 
-                # Find indexes of first and last slice with fiducials.
+                for anannotation in theannotations:
+                    ann_file_name, ann_extension = os.path.splitext(anannotation)
+                    if ann_extension == PyJAMAS.data_extension:
+                        self.pjs.io.cbLoadAnnotations(
+                            [anannotation], replace=False) 
+                    elif ann_extension == PyJAMAS.matlab_extension:
+                        self.pjs.io.cbImportSIESTAAnnotations(
+                            [anannotation], replace=False)
+                    else:
+                        continue
+
+                # Find indexes of first and last slice with polylines.
                 first: int = 0
 
                 for slice in self.pjs.polylines:
@@ -313,52 +324,50 @@ class PJSPlugin(PJSPluginABC):
         rows: int = len(row_names)
         columns: int = slices.shape[0]
 
-        measurement_df: pd.DataFrame = pd.DataFrame(
+        final_results_df: pd.DataFrame = pd.DataFrame(
             numpy.nan * numpy.zeros((rows, columns)), columns=slices + 1, index=row_names)
 
-        # For every slice ...
-        for i in slices:
-            thefiducials = self.pjs.fiducials[i]
+        raw_df: DataFrame = self.pjs.measurements.cbMeasurePoly(slices[0], slices[1], filename='')
 
-            if len(thefiducials) < 2:
-                return None
+        final_results_df.loc['roi fluorescence (a.u.)', :] = raw_df.loc['pixel_values_interior_1', :].copy()
+        final_results_df.loc['bg fluorescence (a.u.)', :] = raw_df.loc['pixel_values_interior_2', :].copy()
+        final_results_df.loc['image mean (a.u.), :'] = raw_df.loc['image_mean', :].copy()
+        final_results_df.loc['image mode (a.u.), :'] = raw_df.loc['image_mode', :].copy()
 
-            p1: List[int] = thefiducials[0]
-            p2: List[int] = thefiducials[1]
+        theroi = final_results_df.loc['roi fluorescence (a.u.)', :].to_numpy()
+        thebg = final_results_df.loc['bg fluorescence (a.u.)', :].to_numpy()
+        theimmean = final_results_df.loc['image mean (a.u.)', :].to_numpy()
 
-            # When indexing a DataFrame with loc, we use the row and column  names (i+1 is the name of the column, not an index).
-            measurement_df.loc['distance (\u03BCm)', i+1] = numpy.linalg.norm(
-                (p2[0]-p1[0], p2[1]-p1[1]), 2)*self.xy_res
+        thefrap = (theroi - thebg) / (theimmean - thebg)  # NEEDS WORK
+        final_results_df.loc['normalized fluorescence (dimensionless)', :] = thefrap  # RODRIGO HERE, TEST THAT THIS WORKS!!!!
 
         # Now fit the results.
-        thedistances: numpy.ndarray = measurement_df.loc['distance (\u03BCm)', :].to_numpy(
-        )
-        thedistances = (thedistances - thedistances[self.index_time_zero])
-        thetimes = self.t[slices]
+        #thedistances: numpy.ndarray = final_results_df.loc['distance (\u03BCm)', :].to_numpy(
+        #)
+        #thedistances = (thedistances - thedistances[self.index_time_zero])
+        #thetimes = self.t[slices]
 
-        end_fit:int = thedistances.shape[0]+1 if not self.num_slices_fit else self.index_time_zero+self.num_slices_fit+1
+        #end_fit:int = thedistances.shape[0]+1 if not self.num_slices_fit else self.index_time_zero+self.num_slices_fit+1
 
-        x, _ = leastsq(RUtils.residuals, (thedistances[-1], 1.0), args=(
-            self.kelvin_voigt, thedistances[self.index_time_zero:end_fit], thetimes[self.index_time_zero:end_fit]))
-        r = numpy.corrcoef(thedistances[self.index_time_zero:end_fit], self.kelvin_voigt(
-            thetimes[self.index_time_zero:end_fit], x))[0, 1]
+        #x, _ = leastsq(RUtils.residuals, (thedistances[-1], 1.0), args=(
+        #    self.kelvin_voigt, thedistances[self.index_time_zero:end_fit], thetimes[self.index_time_zero:end_fit]))
+        #r = numpy.corrcoef(thedistances[self.index_time_zero:end_fit], self.kelvin_voigt(
+        #    thetimes[self.index_time_zero:end_fit], x))[0, 1]
 
-        measurement_df.loc['correlation data vs. Kelvin-Voigt model', :] = r
-        measurement_df.loc['time (s)', :] = thetimes
-        measurement_df.loc['stress-elasticity (\u03BCm)', :] = x[0] if r > self.r_min else numpy.nan
-        measurement_df.loc['relaxation time (s)',
-                           :] = x[1] if r > self.r_min else numpy.nan
-        measurement_df.loc['initial velocity (\u03BCm/s)',
-                           :] = thedistances[self.index_time_zero+1] / self.ablation_time
+        #final_results_df.loc['correlation data vs. Kelvin-Voigt model', :] = r
+        #final_results_df.loc['time (s)', :] = thetimes
+        #final_results_df.loc['stress-elasticity (\u03BCm)', :] = x[0] if r > self.r_min else numpy.nan
+        #final_results_df.loc['relaxation time (s)',
+        #                   :] = x[1] if r > self.r_min else numpy.nan
 
-        return measurement_df
+        return final_results_df
 
     @classmethod
     def kelvin_voigt(cls, x: numpy.ndarray, coeffs: Tuple[float, float]) -> numpy.ndarray:
         return coeffs[0] * (1. - numpy.exp(- x / coeffs[1]))
 
     def _combine_measured_data(self) -> pd.DataFrame:
-        n_files_to_analyze = sum((len(alist) for alist in self.all_dirs))
+        n_files_to_analyze = sum((len(alist) for alist in self.all_rois))
 
         # all_data is the DataFrame in which all the data will be compiled.
         # It contains one row per folder (i.e. annotation file) and time point.
@@ -373,7 +382,7 @@ class PJSPlugin(PJSPluginABC):
         min_ind: int = -1
         max_ind: int = -1
 
-        for jj, folder_list in enumerate(self.all_dirs):
+        for jj, folder_list in enumerate(self.all_rois):
             for ii, annotations_file in enumerate(folder_list):
                 file_path, full_file_name = os.path.split(annotations_file)
                 file_name, ext = os.path.splitext(full_file_name)
