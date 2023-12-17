@@ -1,3 +1,6 @@
+import sys
+sys.path.append('/Users/rodrigo/src/pyjamas_dev/pyjamas')
+
 from pyjamas.pjscore import PyJAMAS
 from pyjamas.rplugins.base import PJSPluginABC
 from pyjamas.dialogs.textdialog import TextDialog
@@ -28,11 +31,12 @@ parameters = {
     'bg_annotations_filename': 'annotations_background',
 }
 
+plugin_index = [ind for ind, x in enumerate(
+    a.plugin_list) if x.name() == 'FRAP'][0]
+#b = a.plugin_list[plugin_index]
 #b._read_parameters(parameters)
 #b._measure_data(parameters)
 #b._plot_data(b._combine_measured_data())
 #b.batch_measure(parameters)
 #b.run(parameters)
-plugin_index = [ind for ind, x in enumerate(
-    a.plugin_list) if x.name() == 'FRAP'][0]
 a.plugin_list[plugin_index].run(parameters)

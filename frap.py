@@ -10,7 +10,7 @@ from nbformat.notebooknode import NotebookNode
 import numpy
 import pandas as pd
 from pandas.core.frame import DataFrame
-from PyQt5 import QtCore, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 from pandas.core.groupby.groupby import GroupByPlot
 from scipy.optimize import leastsq
 import seaborn as sns
@@ -757,8 +757,8 @@ class TextEditDialog(object):
 
         layout = QtWidgets.QGridLayout(self.dialog)
         layout.addWidget(self.textEdit, 0, 0, 1, 2)
-        layout.addWidget(self.okButton, 1, 0, QtCore.Qt.AlignCenter)
-        layout.addWidget(self.cancelButton, 1, 1, QtCore.Qt.AlignCenter)
+        layout.addWidget(self.okButton, 1, 0, QtCore.Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.cancelButton, 1, 1, QtCore.Qt.AlignmentFlag.AlignCenter)
         self.dialog.setLayout(layout)
         self.okButton.setFixedSize(113, 32)
         self.cancelButton.setFixedSize(113, 32)
