@@ -1,7 +1,7 @@
 from pyjamas.pjscore import PyJAMAS
 from pyjamas.rplugins.base import PJSPluginABC
 from pyjamas.dialogs.textdialog import TextDialog
-from recoil_velocity import PJSPlugin
+from frap import PJSPlugin
 
 a = PyJAMAS()
 a.plugins.cbInstallPlugin('/Users/rodrigo/src/pyjamas_plugins/frap/frap.py')
