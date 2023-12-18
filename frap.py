@@ -21,7 +21,7 @@ from pyjamas.rutils import RUtils
 
 
 class PJSPlugin(PJSPluginABC):
-    BATCH_MEASURE_SCRIPT: str = f"import sys\nsys.path.extend(['{PyJAMAS.folder.rstrip('/pyjamas')}'])\nfrom pyjamas.pjscore import PyJAMAS\na = PyJAMAS()\na.plugin_list[[i for i, aplugin in enumerate(a.plugin_list) if aplugin.name()=='FRAP' ][0]].run(parameters)"
+    BATCH_MEASURE_SCRIPT: str = f"import sys\nsys.path.extend(['{PyJAMAS.folder.rstrip('/pyjamas')}'])\nfrom pyjamas.pjscore import PyJAMAS\na = PyJAMAS()\na.plugin_list[[i for i, aplugin in enumerate(a.plugin_list) if aplugin.name()=='FRAP'][0]].run(parameters)"
 
     DIRS_BM: List[str] = ['', '']
     ANALYZE_FLAG_BM: bool = True
@@ -202,10 +202,8 @@ class PJSPlugin(PJSPluginABC):
         self.ci_value: str = parameters.get('ci_value', PJSPlugin.CI_VALUE_BM)
         PJSPlugin.CI_VALUE_BM = self.ci_value
         self.t = numpy.nan * numpy.zeros(self.ntp)
-        self.t[0:self.index_time_zero +
-               1] = numpy.arange(self.index_time_zero+1) - self.index_time_zero
-        self.t[self.index_time_zero +
-               1:] = numpy.arange(self.ntp-self.index_time_zero-1)
+        self.t[0:self.index_time_zero] = numpy.arange(self.index_time_zero) - self.index_time_zero
+        self.t[self.index_time_zero:] = numpy.arange(self.ntp-self.index_time_zero)
         self.t *= self.t_res
 
         return True
@@ -327,12 +325,13 @@ class PJSPlugin(PJSPluginABC):
         final_results_df: pd.DataFrame = pd.DataFrame(
             numpy.nan * numpy.zeros((rows, columns)), columns=slices + 1, index=row_names)
 
-        raw_df: DataFrame = self.pjs.measurements.cbMeasurePoly(slices[0], slices[1], filename='')
+        raw_df: DataFrame = self.pjs.measurements.cbMeasurePoly(slices[0]+1, slices[-1]+1, filename='')
 
+        final_results_df.loc['time (s)', :] = self.t[:raw_df.shape[1]]
         final_results_df.loc['roi fluorescence (a.u.)', :] = raw_df.loc['pixel_values_interior_1', :].copy()
         final_results_df.loc['bg fluorescence (a.u.)', :] = raw_df.loc['pixel_values_interior_2', :].copy()
-        final_results_df.loc['image mean (a.u.), :'] = raw_df.loc['image_mean', :].copy()
-        final_results_df.loc['image mode (a.u.), :'] = raw_df.loc['image_mode', :].copy()
+        final_results_df.loc['image mean (a.u.)', :] = raw_df.loc['image_mean', :].copy()
+        final_results_df.loc['image mode (a.u.)', :] = raw_df.loc['image_mode', :].copy()
 
         theroi = final_results_df.loc['roi fluorescence (a.u.)', :].to_numpy()
         thebg = final_results_df.loc['bg fluorescence (a.u.)', :].to_numpy()
@@ -382,9 +381,9 @@ class PJSPlugin(PJSPluginABC):
         min_ind: int = -1
         max_ind: int = -1
 
-        for jj, folder_list in enumerate(self.all_rois):
-            for ii, annotations_file in enumerate(folder_list):
-                file_path, full_file_name = os.path.split(annotations_file)
+        for jj, folder_list in enumerate(self.all_images):
+            for ii, image_file in enumerate(folder_list):
+                file_path, full_file_name = os.path.split(image_file)
                 file_name, ext = os.path.splitext(full_file_name)
 
                 # Create analysis file path.
@@ -399,7 +398,7 @@ class PJSPlugin(PJSPluginABC):
 
                 # min_ind and max_ind delimit the rows in all_data that correspond to the time points for the current folder.
                 min_ind = max_ind+1
-                # these are row names, not indices, so loc uses ALL OF THEM (not until max_ind-1). Thus, we need  to force the -1.
+                # these are row names, not indices, so loc uses ALL OF THEM (not until max_ind-1). Thus, we need to force the -1.
                 max_ind = min_ind + self.ntp - 1
 
                 # Determine both the experimental group and the experiment index within that group.
@@ -409,7 +408,10 @@ class PJSPlugin(PJSPluginABC):
 
                 all_data.loc[min_ind:max_ind, 'time (s)'] = self.t
 
-                all_data.loc[min_ind:min_ind+msr_df.loc['distance (\u03BCm)'].size-1,
+                for themetric in self.ABS_MEASUREMENTS:
+                    all_data.loc[min_ind:min_ind+msr_df.loc[themetric].size-1, themetric] = msr_df.loc[themetric].values
+                
+                """all_data.loc[min_ind:min_ind+msr_df.loc['distance (\u03BCm)'].size-1,
                             'distance (\u03BCm)'] = msr_df.loc['distance (\u03BCm)'].values
                 all_data.loc[min_ind:min_ind +
                              msr_df.loc['correlation data vs. Kelvin-Voigt model'].size-1, 'correlation data vs. Kelvin-Voigt model'] = msr_df.loc['correlation data vs. Kelvin-Voigt model'].values
@@ -418,7 +420,7 @@ class PJSPlugin(PJSPluginABC):
                 all_data.loc[min_ind:min_ind+msr_df.loc['stress-elasticity (\u03BCm)'].size-1,
                             'stress-elasticity (\u03BCm)'] = msr_df.loc['stress-elasticity (\u03BCm)'].values
                 all_data.loc[min_ind:min_ind+msr_df.loc['initial velocity (\u03BCm/s)'].size-1,
-                            'initial velocity (\u03BCm/s)'] = msr_df.loc['initial velocity (\u03BCm/s)'].values
+                            'initial velocity (\u03BCm/s)'] = msr_df.loc['initial velocity (\u03BCm/s)'].values"""
 
         return all_data
 
@@ -596,7 +598,7 @@ class PJSPlugin(PJSPluginABC):
         nb: NotebookNode = nbf.v4.new_notebook()
         nb['cells'] = []
 
-        text = f"""# RECOIL VELOCITY notebook {data_path[data_path.rfind(os.sep)+1:]}"""
+        text = f"""# FRAP analysis notebook {data_path[data_path.rfind(os.sep)+1:]}"""
         nb['cells'].append(nbf.v4.new_markdown_cell(text))
 
         text = """We start by importing the packages necessary to run and plot the analysis. We also create lists that define what we will be plotting."""
@@ -619,7 +621,7 @@ class PJSPlugin(PJSPluginABC):
         nb['cells'].append(nbf.v4.new_markdown_cell(text))
 
         # Find recoil velocity plugin index.
-        plugin_index = [ind for ind, x in enumerate(self.pjs.plugin_list) if x.name() == 'Recoil velocity'][0]
+        plugin_index = [ind for ind, x in enumerate(self.pjs.plugin_list) if x.name() == self.name()][0]
 
         code = f"# import sys\n" \
                f"# sys.path.extend(['{PyJAMAS.folder.rstrip('/pyjamas')}'])\n" \

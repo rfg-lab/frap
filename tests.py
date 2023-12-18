@@ -1,5 +1,5 @@
 import sys
-sys.path.append('/Users/rodrigo/src/pyjamas_dev/pyjamas')
+sys.path.append('/Users/rodrigo/src/pyjamas_dev')
 
 from pyjamas.pjscore import PyJAMAS
 from pyjamas.rplugins.base import PJSPluginABC
@@ -32,11 +32,18 @@ parameters = {
 }
 
 plugin_index = [ind for ind, x in enumerate(
-    a.plugin_list) if x.name() == 'FRAP'][0]
-#b = a.plugin_list[plugin_index]
-#b._read_parameters(parameters)
-#b._measure_data(parameters)
+    a.plugin_list) if x.name() == 'FRAP'][-1]
+b = a.plugin_list[plugin_index]
+
+## These lines essentially run b.batch_measure()------------
+b._read_parameters(parameters)
+b._measure_data(parameters) ## THIS WRITES A .CSV FILE IN THE CWD WHICH SHOULD NOT BE THERE.
+all_data = b._combine_measured_data()
+data_path: str = b._save_data(all_data, parameters)
+b._save_notebook(parameters, data_path)
+## ---------------------------------------------------------
 #b._plot_data(b._combine_measured_data())
 #b.batch_measure(parameters)
 #b.run(parameters)
-a.plugin_list[plugin_index].run(parameters)
+
+#a.plugin_list[plugin_index].run(parameters)
