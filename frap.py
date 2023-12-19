@@ -325,7 +325,7 @@ class PJSPlugin(PJSPluginABC):
         final_results_df: pd.DataFrame = pd.DataFrame(
             numpy.nan * numpy.zeros((rows, columns)), columns=slices + 1, index=row_names)
 
-        raw_df: DataFrame = self.pjs.measurements.cbMeasurePoly(slices[0]+1, slices[-1]+1, filename='')
+        raw_df: DataFrame = self.pjs.measurements.cbMeasurePoly(slices[0]+1, slices[-1]+1, filename=-1)
 
         final_results_df.loc['time (s)', :] = self.t[:raw_df.shape[1]]
         final_results_df.loc['roi fluorescence (a.u.)', :] = raw_df.loc['pixel_values_interior_1', :].copy()
