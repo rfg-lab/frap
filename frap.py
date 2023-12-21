@@ -55,7 +55,7 @@ class PJSPlugin(PJSPluginABC):
     CI_VALUE_BM = 68  # 68% confidence interval can be used to show standard error of the mean: https://github.com/mwaskom/seaborn/issues/1427
 
     ABS_MEASUREMENTS: str = ['roi fluorescence (a.u.)', 'bg fluorescence (a.u.)', 'image mean (a.u.)', 'image mode (a.u.)', 'normalized fluorescence (dimensionless)']  # ['distance (\u03BCm)']
-    BOX_PLOT_MEASUREMENTS: List[str] = []  # ['relaxation time (s)', 'stress-elasticity (\u03BCm)', 'initial velocity (\u03BCm/s)']
+    BOX_PLOT_MEASUREMENTS: List[str] = ['pre-bleach fluorescence (a.u.)']  # ['relaxation time (s)', 'stress-elasticity (\u03BCm)', 'initial velocity (\u03BCm/s)']
     CORRELATION_MEASUREMENTS: List[str] = []  # ['correlation data vs. Kelvin-Voigt model']
     COLUMN_LIST_BM: List[str] = ['experimental group', 'experiment index', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS+CORRELATION_MEASUREMENTS
 
@@ -337,8 +337,10 @@ class PJSPlugin(PJSPluginABC):
         thebg = final_results_df.loc['bg fluorescence (a.u.)', :].to_numpy()
         theimmean = final_results_df.loc['image mean (a.u.)', :].to_numpy()
 
-        thefrap = (theroi - thebg) / (theimmean - thebg)  # NEEDS WORK
-        final_results_df.loc['normalized fluorescence (dimensionless)', :] = thefrap  # RODRIGO HERE, TEST THAT THIS WORKS!!!!
+        thefrap = ((theroi - thebg) / (theimmean - thebg))
+        prebleach = thefrap[:self.index_time_zero].mean()
+        final_results_df.loc['pre-bleach fluorescence (a.u.)', :] = prebleach
+        final_results_df.loc['normalized fluorescence (dimensionless)', :] = thefrap / prebleach
 
         # Now fit the results.
         #thedistances: numpy.ndarray = final_results_df.loc['distance (\u03BCm)', :].to_numpy(
@@ -408,7 +410,7 @@ class PJSPlugin(PJSPluginABC):
 
                 all_data.loc[min_ind:max_ind, 'time (s)'] = self.t
 
-                for themetric in self.ABS_MEASUREMENTS:
+                for themetric in self.ABS_MEASUREMENTS + self.BOX_PLOT_MEASUREMENTS:
                     all_data.loc[min_ind:min_ind+msr_df.loc[themetric].size-1, themetric] = msr_df.loc[themetric].values
                 
                 """all_data.loc[min_ind:min_ind+msr_df.loc['distance (\u03BCm)'].size-1,
