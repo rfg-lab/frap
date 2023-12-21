@@ -339,8 +339,9 @@ class PJSPlugin(PJSPluginABC):
 
         thefrap = ((theroi - thebg) / (theimmean - thebg))
         prebleach = thefrap[:self.index_time_zero].mean()
+        postbleach = thefrap[self.index_time_zero]
         final_results_df.loc['pre-bleach fluorescence (a.u.)', :] = prebleach
-        final_results_df.loc['normalized fluorescence (dimensionless)', :] = thefrap / prebleach
+        final_results_df.loc['normalized fluorescence (dimensionless)', :] = (thefrap - postbleach) / (prebleach - postbleach)  # HERE: Now need to scale so that post-bleach is ZERO
 
         # Now fit the results.
         #thedistances: numpy.ndarray = final_results_df.loc['distance (\u03BCm)', :].to_numpy(
