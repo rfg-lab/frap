@@ -55,11 +55,12 @@ class PJSPlugin(PJSPluginABC):
 
     CI_VALUE_BM = 68  # 68% confidence interval can be used to show standard error of the mean: https://github.com/mwaskom/seaborn/issues/1427
 
-    ABS_MEASUREMENTS: str = ['roi fluorescence (a.u.)', 'bg fluorescence (a.u.)', 'image mean (a.u.)', 'image mode (a.u.)', 'normalized fluorescence (dimensionless)']  # ['distance (\u03BCm)']
-    BOX_PLOT_MEASUREMENTS: List[str] = ['pre-bleach fluorescence (a.u.)']  # ['relaxation time (s)', 'stress-elasticity (\u03BCm)', 'initial velocity (\u03BCm/s)']
-    CORRELATION_MEASUREMENTS: List[str] = []  # ['correlation data vs. Kelvin-Voigt model']
-    COLUMN_LIST_BM: List[str] = ['experimental group', 'experiment index', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS+CORRELATION_MEASUREMENTS
+    ABS_MEASUREMENTS: str = ['roi fluorescence (a.u.)', 'bg fluorescence (a.u.)', 'image mean (a.u.)', 'image mode (a.u.)', 'normalized fluorescence (dimensionless)']
+    BOX_PLOT_MEASUREMENTS: List[str] = ['pre-bleach fluorescence (a.u.)', 'mobile fraction (%)', 'half time (s)'] 
+    CORRELATION_MEASUREMENTS: List[str] = ['correlation data vs. FRAP model']
+    COLUMN_LIST_BM: List[str] = ['experimental group', 'experiment index', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS + CORRELATION_MEASUREMENTS
 
+    LN_2 = 0.6931471805599453  # ln(2) defined as a constant to save some time (used to convert time constant of FRAP fit into half time).
 
     def name(self) -> str:
         return 'FRAP'
@@ -328,7 +329,8 @@ class PJSPlugin(PJSPluginABC):
 
         raw_df: DataFrame = self.pjs.measurements.cbMeasurePoly(slices[0]+1, slices[-1]+1, filename=-1)
 
-        final_results_df.loc['time (s)', :] = self.t[:raw_df.shape[1]]
+        thetimes = self.t[:raw_df.shape[1]]
+        final_results_df.loc['time (s)', :] = thetimes
         final_results_df.loc['roi fluorescence (a.u.)', :] = raw_df.loc['pixel_values_interior_1', :].copy()
         final_results_df.loc['bg fluorescence (a.u.)', :] = raw_df.loc['pixel_values_interior_2', :].copy()
         final_results_df.loc['image mean (a.u.)', :] = raw_df.loc['image_mean', :].copy()
@@ -341,32 +343,23 @@ class PJSPlugin(PJSPluginABC):
         thefrap = ((theroi - thebg) / (theimmean - thebg))
         prebleach = thefrap[:self.index_time_zero].mean()
         postbleach = thefrap[self.index_time_zero]
+        normfrap = (thefrap - postbleach) / (prebleach - postbleach)
         final_results_df.loc['pre-bleach fluorescence (a.u.)', :] = prebleach
-        final_results_df.loc['normalized fluorescence (dimensionless)', :] = (thefrap - postbleach) / (prebleach - postbleach)
+        final_results_df.loc['normalized fluorescence (dimensionless)', :] = normfrap
         
         # Now fit the results.
-        #thedistances: numpy.ndarray = final_results_df.loc['distance (\u03BCm)', :].to_numpy(
-        #)
-        #thedistances = (thedistances - thedistances[self.index_time_zero])
-        #thetimes = self.t[slices]
+        end_fit: int = normfrap.shape[0]+1 if not self.num_slices_fit else self.index_time_zero+self.num_slices_fit+1
+        x, _ = leastsq(RUtils.residuals, (normfrap[-1], 1.0), args=(self.frap_fit, normfrap[self.index_time_zero:end_fit], thetimes[self.index_time_zero:end_fit]))
+        r = numpy.corrcoef(normfrap[self.index_time_zero:end_fit], self.frap_fit(thetimes[self.index_time_zero:end_fit], x))[0, 1]
 
-        #end_fit:int = thedistances.shape[0]+1 if not self.num_slices_fit else self.index_time_zero+self.num_slices_fit+1
-
-        #x, _ = leastsq(RUtils.residuals, (thedistances[-1], 1.0), args=(
-        #    self.kelvin_voigt, thedistances[self.index_time_zero:end_fit], thetimes[self.index_time_zero:end_fit]))
-        #r = numpy.corrcoef(thedistances[self.index_time_zero:end_fit], self.kelvin_voigt(
-        #    thetimes[self.index_time_zero:end_fit], x))[0, 1]
-
-        #final_results_df.loc['correlation data vs. Kelvin-Voigt model', :] = r
-        #final_results_df.loc['time (s)', :] = thetimes
-        #final_results_df.loc['stress-elasticity (\u03BCm)', :] = x[0] if r > self.r_min else numpy.nan
-        #final_results_df.loc['relaxation time (s)',
-        #                   :] = x[1] if r > self.r_min else numpy.nan
+        final_results_df.loc['correlation data vs. FRAP model', :] = r
+        final_results_df.loc['mobile fraction (%)', :] = 100. * x[0] if r > self.r_min else numpy.nan
+        final_results_df.loc['half time (s)', :] = x[1] * self.LN_2 if r > self.r_min else numpy.nan
 
         return final_results_df
 
     @classmethod
-    def kelvin_voigt(cls, x: numpy.ndarray, coeffs: Tuple[float, float]) -> numpy.ndarray:
+    def frap_fit(cls, x: numpy.ndarray, coeffs: Tuple[float, float]) -> numpy.ndarray:
         return coeffs[0] * (1. - numpy.exp(- x / coeffs[1]))
 
     def _combine_measured_data(self) -> pd.DataFrame:
@@ -412,20 +405,9 @@ class PJSPlugin(PJSPluginABC):
 
                 all_data.loc[min_ind:max_ind, 'time (s)'] = self.t
 
-                for themetric in self.ABS_MEASUREMENTS + self.BOX_PLOT_MEASUREMENTS:
+                for themetric in self.ABS_MEASUREMENTS + self.BOX_PLOT_MEASUREMENTS + self. CORRELATION_MEASUREMENTS:
                     all_data.loc[min_ind:min_ind+msr_df.loc[themetric].size-1, themetric] = msr_df.loc[themetric].values
                 
-                """all_data.loc[min_ind:min_ind+msr_df.loc['distance (\u03BCm)'].size-1,
-                            'distance (\u03BCm)'] = msr_df.loc['distance (\u03BCm)'].values
-                all_data.loc[min_ind:min_ind +
-                             msr_df.loc['correlation data vs. Kelvin-Voigt model'].size-1, 'correlation data vs. Kelvin-Voigt model'] = msr_df.loc['correlation data vs. Kelvin-Voigt model'].values
-                all_data.loc[min_ind:min_ind +
-                            msr_df.loc['relaxation time (s)'].size-1, 'relaxation time (s)'] = msr_df.loc['relaxation time (s)'].values
-                all_data.loc[min_ind:min_ind+msr_df.loc['stress-elasticity (\u03BCm)'].size-1,
-                            'stress-elasticity (\u03BCm)'] = msr_df.loc['stress-elasticity (\u03BCm)'].values
-                all_data.loc[min_ind:min_ind+msr_df.loc['initial velocity (\u03BCm/s)'].size-1,
-                            'initial velocity (\u03BCm/s)'] = msr_df.loc['initial velocity (\u03BCm/s)'].values"""
-
         return all_data
 
     def _plot_data(self, all_data: pd.DataFrame) -> bool:
