@@ -486,11 +486,11 @@ class PJSPlugin(PJSPluginABC):
                 # whis is the proportion of the IQR past the low and high quartiles to extend the plot whiskers.
                 # Points outside this range will be identified as outliers (and error bars will ignore them).
                 ax = sns.boxplot(x='experimental group', y=a_measurement, data=thedata, hue='experimental group',
-                                 dodge=False,
+                                 legend='brief', dodge=False,
                                  whis=100000, palette=a_palette)
             elif self.plot_style_value == 'violin':
                 ax = sns.violinplot(x='experimental group', y=a_measurement, data=thedata, hue='experimental group',
-                                    dodge=False)
+                                    legend='brief', dodge=False)
 
             ax.legend(frameon=False)
 
@@ -702,9 +702,9 @@ class PJSPlugin(PJSPluginABC):
         code = f"@widgets.interact(metric=BOX_PLOTS)\n" \
                f"def box_plots(metric):\n"
         if self.plot_style_value == 'box':
-            code += f"    ax = sns.boxplot(x='experimental group', y=metric, data=thedata, hue='experimental group', dodge=False, whis=100000, palette=a_palette)\n"
+            code += f"    ax = sns.boxplot(x='experimental group', y=metric, data=thedata, hue='experimental group', legend='brief', dodge=False, whis=100000, palette=a_palette)\n"
         elif self.plot_style_value == 'violin':
-            code += f"    ax = sns.violinplot(x='experimental group', y=metric, data=thedata, hue='experimental group', dodge=False)\n"
+            code += f"    ax = sns.violinplot(x='experimental group', y=metric, data=thedata, hue='experimental group', legend='brief', dodge=False)\n"
 
         code += f"    ax.legend(frameon=False)\n" \
                 f"    ax = sns.stripplot(x='experimental group', y=metric, data=thedata, color='k', alpha=0.75, size=6, dodge=False, jitter=0.05)\n" \
