@@ -17,6 +17,7 @@ import seaborn as sns
 
 from pyjamas.pjscore import PyJAMAS
 from pyjamas.rplugins.base import PJSPluginABC
+from pyjamas.dialogs.texteditdialog import TextEditDialog
 from pyjamas.rutils import RUtils
 
 
@@ -341,8 +342,8 @@ class PJSPlugin(PJSPluginABC):
         prebleach = thefrap[:self.index_time_zero].mean()
         postbleach = thefrap[self.index_time_zero]
         final_results_df.loc['pre-bleach fluorescence (a.u.)', :] = prebleach
-        final_results_df.loc['normalized fluorescence (dimensionless)', :] = (thefrap - postbleach) / (prebleach - postbleach)  # HERE: Now need to scale so that post-bleach is ZERO
-
+        final_results_df.loc['normalized fluorescence (dimensionless)', :] = (thefrap - postbleach) / (prebleach - postbleach)
+        
         # Now fit the results.
         #thedistances: numpy.ndarray = final_results_df.loc['distance (\u03BCm)', :].to_numpy(
         #)
@@ -735,60 +736,3 @@ class PJSPlugin(PJSPluginABC):
 
         return nb
 
-
-class TextEditDialog(object):
-    def __init__(self, text: str = '', title: str = ''):
-        super().__init__()
-        self.dialog = QtWidgets.QDialog()
-        self.setupUi()
-        self.textEdit.setPlainText(text)
-        self.dialog.setWindowTitle(title)
-        self.result_value = False
-
-    def setupUi(self):
-        self.dialog.setObjectName("Dialog")
-        self.dialog.resize(800, 489)
-        self.okButton = QtWidgets.QPushButton(self.dialog)
-        self.okButton.setObjectName("okButton")
-        self.cancelButton = QtWidgets.QPushButton(self.dialog)
-        self.cancelButton.setObjectName("cancelButton")
-        self.textEdit = QtWidgets.QPlainTextEdit(self.dialog)
-        self.textEdit.setObjectName("textEdit")
-
-        self.retranslateUi()
-        self.okButton.clicked.connect(self.ok_button)
-        self.cancelButton.clicked.connect(self.cancel_button)
-        QtCore.QMetaObject.connectSlotsByName(self.dialog)
-
-        layout = QtWidgets.QGridLayout(self.dialog)
-        layout.addWidget(self.textEdit, 0, 0, 1, 2)
-        layout.addWidget(self.okButton, 1, 0, QtCore.Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self.cancelButton, 1, 1, QtCore.Qt.AlignmentFlag.AlignCenter)
-        self.dialog.setLayout(layout)
-        self.okButton.setFixedSize(113, 32)
-        self.cancelButton.setFixedSize(113, 32)
-
-    def retranslateUi(self):
-        _translate = QtCore.QCoreApplication.translate
-        self.okButton.setText(_translate("Dialog", "Cool!"))
-        self.cancelButton.setText(_translate("Dialog", "No way"))
-
-    def show(self):
-        self.dialog.exec_()
-        self.dialog.show()        
-        
-    def ok_button(self) -> bool:
-        self.dialog.close()
-        self.result_value = True
-        return True
-
-    def cancel_button(self) -> bool:
-        self.dialog.close()
-        self.result_value = False
-        return False
-
-    def result(self) -> bool:
-        return self.result_value
-
-    def parameters(self) -> str:
-        return self.textEdit.toPlainText()
