@@ -24,7 +24,7 @@ parameters = {
     'num_slices_fit': None,
     'r_min': 0.0,
     'index_time_zero': 2,
-    'plot_flag': False,
+    'plot_flag': True,
     'names': ['yw', 'LIMK', 'yw_2'],
     'err_style_value': 'band',
     'roi_annotations_filename': 'annotations_fraproi',

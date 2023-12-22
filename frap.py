@@ -53,8 +53,6 @@ class PJSPlugin(PJSPluginABC):
     COMPILE_DATA_FLAG_BM: bool = True
     NTP_BM: int = 308
 
-    CI_VALUE_BM = 68  # 68% confidence interval can be used to show standard error of the mean: https://github.com/mwaskom/seaborn/issues/1427
-
     ABS_MEASUREMENTS: str = ['roi fluorescence (a.u.)', 'bg fluorescence (a.u.)', 'image mean (a.u.)', 'image mode (a.u.)', 'normalized fluorescence (dimensionless)']
     BOX_PLOT_MEASUREMENTS: List[str] = ['pre-bleach fluorescence (a.u.)', 'mobile fraction (%)', 'half time (s)'] 
     CORRELATION_MEASUREMENTS: List[str] = ['correlation data vs. FRAP model']
@@ -109,7 +107,7 @@ class PJSPlugin(PJSPluginABC):
         return True
 
     def _param_str(self) -> str:
-        param_str: str = f"{{\n\t'folders': {self.folders},  # list with full paths to folders containing data subfolders.\n\t'names': {self.group_labels},  # name for experimental groups.\n\t'analyze_flag': {self.analyze_flag},  # True if data must be analyzed, False to read previous analysis results.\n\t'analysis_filename_appendix': '{self.analysis_filename_appendix}',  # appendix to add to each file name to create a new file storing the analysis results.\n\t'save_results': {self.save_results},  # True to save results to disk, False otherwise.\n\t'results_folder': '{self.results_folder}',  # path to folder where combined results should be stored.\n\t't_res': {self.t_res},  # temporal resolution in seconds.\n\t'xy_res': {self.xy_res},  # spatial resolution in microns.\n\t'index_time_zero': {self.index_time_zero},  # index of the last time point before photobleaching (e.g. if two images were acquired before photobleaching, this should be 1).\n\t'num_slices_fit': {self.num_slices_fit},  # Number of slices after index_time_zero to use for fitting. None if all available slices.\n\t'r_min': {self.r_min},  # Minimum correlation coefficient between FRAP data and exponential model to consider a good fit.\n\t'plot_flag': {self.plot_flag},  # True to generate and display plots, False otherwise.\n\t'err_style_value': '{self.err_style_value}',  # 'band' or 'bars'.\n\t'ci_value': {self.ci_value},   # confidence interval for the error (integer, 68 is the sem), or 'sd' for the standard deviation.\n\t'plot_style_value': '{self.plot_style_value}',  # 'box' for a box-whisker plot, 'violin' for a violin plot.\n\t'line_width': {self.line_width},  # width in pixels of the lines in plots.\n}}"
+        param_str: str = f"{{\n\t'folders': {self.folders},  # list with full paths to folders containing data subfolders.\n\t'names': {self.group_labels},  # name for experimental groups.\n\t'analyze_flag': {self.analyze_flag},  # True if data must be analyzed, False to read previous analysis results.\n\t'analysis_filename_appendix': '{self.analysis_filename_appendix}',  # appendix to add to each file name to create a new file storing the analysis results.\n\t'save_results': {self.save_results},  # True to save results to disk, False otherwise.\n\t'results_folder': '{self.results_folder}',  # path to folder where combined results should be stored.\n\t't_res': {self.t_res},  # temporal resolution in seconds.\n\t'xy_res': {self.xy_res},  # spatial resolution in microns.\n\t'index_time_zero': {self.index_time_zero},  # index of the last time point before photobleaching (e.g. if two images were acquired before photobleaching, this should be 1).\n\t'num_slices_fit': {self.num_slices_fit},  # Number of slices after index_time_zero to use for fitting. None if all available slices.\n\t'r_min': {self.r_min},  # Minimum correlation coefficient between FRAP data and exponential model to consider a good fit.\n\t'plot_flag': {self.plot_flag},  # True to generate and display plots, False otherwise.\n\t'err_style_value': '{self.err_style_value}',  # 'band' or 'bars'.\n\t'plot_style_value': '{self.plot_style_value}',  # 'box' for a box-whisker plot, 'violin' for a violin plot.\n\t'line_width': {self.line_width},  # width in pixels of the lines in plots.\n}}"
 
         return param_str
 
@@ -201,8 +199,6 @@ class PJSPlugin(PJSPluginABC):
         self.compile_data_flag: bool = PJSPlugin.COMPILE_DATA_FLAG_BM
         self.ntp: int = PJSPlugin.NTP_BM
         self.column_list: List[str] = PJSPlugin.COLUMN_LIST_BM
-        self.ci_value: str = parameters.get('ci_value', PJSPlugin.CI_VALUE_BM)
-        PJSPlugin.CI_VALUE_BM = self.ci_value
         self.t = numpy.nan * numpy.zeros(self.ntp)
         self.t[0:self.index_time_zero] = numpy.arange(self.index_time_zero) - self.index_time_zero
         self.t[self.index_time_zero:] = numpy.arange(self.ntp-self.index_time_zero)
@@ -426,10 +422,10 @@ class PJSPlugin(PJSPluginABC):
         for a_measurement in self.ABS_MEASUREMENTS:
             plt.figure()
             ax = sns.lineplot(x='time (s)', y=a_measurement, hue='experimental group', data=all_data,
-                              ci=self.ci_value,
-                              err_style=self.err_style_value, lw=self.line_width, legend=False, palette=a_palette)
-            ax.legend(labels=self.group_labels, frameon=False)
-
+                              errorbar='se',
+                              err_style=self.err_style_value, lw=self.line_width, palette=a_palette)
+            ax.legend(frameon=False)
+            
             if not numpy.isinf(ax.dataLim.ymax):
                 ax.set_ylim([min(ax.dataLim.ymin - abs(.05 * ax.dataLim.ymin), 0),
                              ax.dataLim.ymax + abs(.05 * ax.dataLim.ymax)])
@@ -442,7 +438,7 @@ class PJSPlugin(PJSPluginABC):
         for a_measurement in self.ABS_MEASUREMENTS:
             plt.figure()
             ax = sns.lineplot(x='time (s)', y=a_measurement, hue='experimental group', data=all_data, estimator=None,
-                              units='experiment index', lw=self.line_width, legend='full', palette=a_palette)
+                              units='experiment index', lw=self.line_width, palette=a_palette)
             if not numpy.isinf(ax.dataLim.ymax):
                 ax.set_ylim([min(ax.dataLim.ymin - abs(.05 * ax.dataLim.ymin), 0),
                              ax.dataLim.ymax + abs(.05 * ax.dataLim.ymax)])
@@ -464,7 +460,7 @@ class PJSPlugin(PJSPluginABC):
 
                 plt.figure()
                 ax = sns.lineplot(x='time (s)', y=a_measurement, hue='experiment index', data=thedata,
-                                  estimator=None, units='experiment index', legend=False, lw=self.line_width,
+                                  estimator=None, units='experiment index', lw=self.line_width,
                                   palette=sns.color_palette("husl",
                                                             n_exp))  # draw evenly-spaced colors in a circular color space
                 if not numpy.isinf(ax.dataLim.ymax):
@@ -646,14 +642,14 @@ class PJSPlugin(PJSPluginABC):
         nb: NotebookNode = nbf.v4.new_notebook()
         nb['cells'] = []
 
-        text = f"""## Means plots comparing two groups.\n""" \
+        text = f"""## Means plots comparing multiple groups.\n""" \
                f"""You may use *plt.savefig("file_name.ext")* after the code that creates a figure to save the figure. *ext* can be png, svg, etc ..."""
         nb['cells'].append(nbf.v4.new_markdown_cell(text))
 
         code = f"@widgets.interact(metric=TIME_PLOTS)\n" \
                f"def mean_time_plots(metric):\n" \
-               f"    ax = sns.lineplot(x='time (s)', y=metric, hue='experimental group', data=all_data, ci={parameters.get('ci_value', PJSPlugin.CI_VALUE_BM)}, err_style='{parameters.get('err_style_value', PJSPlugin.ERR_STYLE_VALUE_BM)}', lw={PJSPlugin.LINE_WIDTH_BM}, legend=False, palette=a_palette)\n" \
-               f"    ax.legend(labels={self.group_labels}, frameon=False)\n" \
+               f"    ax = sns.lineplot(x='time (s)', y=metric, hue='experimental group', data=all_data, errorbar='se', err_style='{parameters.get('err_style_value', PJSPlugin.ERR_STYLE_VALUE_BM)}', lw={PJSPlugin.LINE_WIDTH_BM}, palette=a_palette)\n" \
+               f"    ax.legend(frameon=False)\n" \
                f"    sns.despine()\n" \
                f"    return"
         nb['cells'].append(nbf.v4.new_code_cell(code))
@@ -670,7 +666,7 @@ class PJSPlugin(PJSPluginABC):
 
         code = f"@widgets.interact(metric=TIME_PLOTS)\n" \
                f"def individual_time_plots(metric):\n" \
-               f"    ax = sns.lineplot(x='time (s)', y=metric, hue='experimental group', data=all_data, estimator=None, units='experiment index', lw={PJSPlugin.LINE_WIDTH_BM}, legend='full', palette=a_palette)\n" \
+               f"    ax = sns.lineplot(x='time (s)', y=metric, hue='experimental group', data=all_data, estimator=None, units='experiment index', lw={PJSPlugin.LINE_WIDTH_BM}, palette=a_palette)\n" \
                f"    handles, labels = ax.get_legend_handles_labels()\n" \
                f"    ax.legend(handles=handles[1:], labels=labels[1:], frameon=False)\n" \
                f"    sns.despine()\n" \
@@ -679,7 +675,7 @@ class PJSPlugin(PJSPluginABC):
                f"        plt.figure()\n" \
                f"        thedata = all_data[all_data['experimental group'] == a_group]\n" \
                f"        n_exp: int = len(numpy.unique(thedata['experiment index']).astype(int))\n" \
-               f"        ax = sns.lineplot(x='time (s)', y=metric, hue='experiment index', data=thedata, estimator=None, units='experiment index', legend=False, lw={PJSPlugin.LINE_WIDTH_BM}, palette=sns.color_palette('husl', n_exp))\n" \
+               f"        ax = sns.lineplot(x='time (s)', y=metric, hue='experiment index', data=thedata, estimator=None, units='experiment index', lw={PJSPlugin.LINE_WIDTH_BM}, palette=sns.color_palette('husl', n_exp))\n" \
                f"        ax.legend([str(x) for x in range(n_exp)], frameon=False, title=a_group)\n" \
                f"        sns.despine()\n" \
                f"    \n" \
