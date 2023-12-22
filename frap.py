@@ -413,7 +413,7 @@ class PJSPlugin(PJSPluginABC):
 
         self._setup_plots()
 
-        # Mean plots comparing two groups.
+        # Mean plots comparing multiple groups.
         n_groups: int = len(numpy.unique(all_data['experimental group']))
         a_palette = sns.color_palette('bright',
                                       n_groups)  # The "bright" colour palette will cycle for more than 10 colours.
@@ -425,7 +425,7 @@ class PJSPlugin(PJSPluginABC):
                               errorbar='se',
                               err_style=self.err_style_value, lw=self.line_width, palette=a_palette)
             ax.legend(frameon=False)
-            
+
             if not numpy.isinf(ax.dataLim.ymax):
                 ax.set_ylim([min(ax.dataLim.ymin - abs(.05 * ax.dataLim.ymin), 0),
                              ax.dataLim.ymax + abs(.05 * ax.dataLim.ymax)])
