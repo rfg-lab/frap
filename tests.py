@@ -12,12 +12,12 @@ a.plugins.cbInstallPlugin('/Users/rodrigo/src/pyjamas_plugins/frap/frap.py')
 
 
 parameters = {
-    'folders': ['/Users/rodrigo/Images/AnaMaria/FRAP/yw/', '/Users/rodrigo/Images/AnaMaria/FRAP/LIMK/', '/Users/rodrigo/Images/AnaMaria/FRAP/yw_2/'],
+    'folders': ['/Users/rodrigo/Images/FRAP/yw/', '/Users/rodrigo/Images/FRAP/LIMK/', '/Users/rodrigo/Images/FRAP/yw_2/'],
     'analyze_flag': True,
     'analysis_filename_appendix': '_analysis',
     'analysis_extension': '.csv',
     'save_results': True,
-    'results_folder': '/Users/rodrigo/Images/AnaMaria/FRAP/results/',
+    'results_folder': '/Users/rodrigo/Images/FRAP/results/',
     'script_filename_appendix': '_analysis_script',
     't_res': 4,
     'xy_res': 16 / (100 * 1.5),
