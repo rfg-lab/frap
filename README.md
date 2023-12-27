@@ -3,7 +3,7 @@
 # FRAP (a [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) plugin)
 
 ## Installation
-Download this repository. This plugin **requires** version 2023.12.0 or later of [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/). Run [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) and select **Plugins**>**Install plugin ...**. Navigate to the location of **frap.py** and select the file. The plugin should be available under the **Plugins** menu.
+Download this repository. Run [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) and select **Plugins**>**Install plugin ...**. Navigate to the location of **frap.py** and select the file. The plugin should be available under the **Plugins** menu.
 
 Alternatively, you  may move the entire folder containing  **frap.py** into the *plugins* folder under the [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) installation that you are using. When you restart [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/), the plugin should be available under the **Plugins** menu. 
 
@@ -60,7 +60,7 @@ Modify the parameters as necessary:
 
 Select "Cool!" to proceed with the analysis. The plugin will run through all the selected file groups. The analysis can  be visualized using the Jupyter notebook saved in the *results_folder*:
 
-![Run analysis](./docs/run_analysis.gif)
+<img src="./docs/run_analysis.gif" width="741" height="576" />
 
 
 
