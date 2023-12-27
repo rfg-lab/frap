@@ -12,7 +12,7 @@ Start by annotating the images: you need an annotation file containing the FRAP 
 
 annotations_fraproi.pjs                                              | annotations_background.pjs
 ---------------------------------------------------------------------|------------------------------------------------------------------------
-<img src="./docs/annotations_fraproi.gif" width="376" height="320" />|<img src="./docs/annotations_background.gif" width="376" height="320" />
+![FRAP annotations](./docs/annotations_fraproi.gif)|![Background annotations](./docs/annotations_background.gif)
 
 You must annotate enough time points for the fluorescence signal in the FRAP region of interest to approach its maximum, asymptotic value. 
 
@@ -60,7 +60,7 @@ Modify the parameters as necessary:
 
 Select "Cool!" to proceed with the analysis. The plugin will run through all the selected file groups. The analysis can  be visualized using the Jupyter notebook saved in the *results_folder*:
 
-<img src="./docs/run_analysis.gif" width="741" height="576" />
+![Run analysis](./docs/run_analysis.gif)
 
 
 
