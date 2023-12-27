@@ -73,17 +73,16 @@ class PJSPlugin(PJSPluginABC):
 
         continue_flag = ui.result()
 
-        if continue_flag:
-            try:
-                parameters = eval(ui.parameters())
-            except SyntaxError as err:
-                print(f"Syntax error: {err}")
-                return False
-        if continue_flag:
-            return self.batch_measure(parameters)
-
-        else:
+        if not continue_flag:
             return False
+            
+        try:
+            parameters = eval(ui.parameters())
+        except SyntaxError as err:
+            print(f"Syntax error: {err}")
+            return False
+
+        return self.batch_measure(parameters)
 
     def batch_measure(self, parameters: dict) -> bool:
         self._read_parameters(parameters)
