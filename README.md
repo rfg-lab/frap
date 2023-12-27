@@ -3,6 +3,8 @@
 # FRAP (a [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) plugin)
 
 ## Installation
+This plugin requires [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) version 2023.12.0 or greater.
+
 Download this repository. Run [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) and select **Plugins**>**Install plugin ...**. Navigate to the location of **frap.py** and select the file. The plugin should be available under the **Plugins** menu.
 
 Alternatively, you  may move the entire folder containing  **frap.py** into the *plugins* folder under the [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) installation that you are using. When you restart [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/), the plugin should be available under the **Plugins** menu. 
