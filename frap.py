@@ -10,8 +10,6 @@ from nbformat.notebooknode import NotebookNode
 import numpy
 import pandas as pd
 from pandas.core.frame import DataFrame
-from PyQt6 import QtCore, QtWidgets
-from pandas.core.groupby.groupby import GroupByPlot
 from scipy.optimize import leastsq
 import seaborn as sns
 
