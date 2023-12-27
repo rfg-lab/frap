@@ -34,6 +34,10 @@ Modify the parameters as necessary:
 
 **'names'**: list containing the experimental group names; theres should be one element per group.
 
+**'roi_annotations_filename'**: the name of the file in each folder that contains the FRAP region of interest annotations.
+
+**'bg_annotations_filename'**: the name of the file in each folder that contains the background region annotations.
+
 **'analyze_flag'**: True if data must be analyzed, False to read previous analysis results.
 
 **'analysis_filename_appendix'**: a string with the appendix to add to the name of the file that stores the analysis results for a given image (the rest of the name will match the annotation file name).
