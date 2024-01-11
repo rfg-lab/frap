@@ -440,7 +440,7 @@ class PJSPlugin(PJSPluginABC):
                 ax.set_ylim([min(ax.dataLim.ymin - abs(.05 * ax.dataLim.ymin), 0),
                              ax.dataLim.ymax + abs(.05 * ax.dataLim.ymax)])
             handles, labels = ax.get_legend_handles_labels()
-            ax.legend(handles=handles[1:], labels=labels[1:], frameon=False)
+            ax.legend(handles=handles[0:], labels=labels[0:], frameon=False)
 
             sns.despine()
             plt.show()
@@ -665,7 +665,7 @@ class PJSPlugin(PJSPluginABC):
                f"def individual_time_plots(metric):\n" \
                f"    ax = sns.lineplot(x='time (s)', y=metric, hue='experimental group', data=all_data, estimator=None, units='experiment index', lw={PJSPlugin.LINE_WIDTH_BM}, palette=a_palette)\n" \
                f"    handles, labels = ax.get_legend_handles_labels()\n" \
-               f"    ax.legend(handles=handles[1:], labels=labels[1:], frameon=False)\n" \
+               f"    ax.legend(handles=handles[0:], labels=labels[0:], frameon=False)\n" \
                f"    sns.despine()\n" \
                f"    \n" \
                f"    for a_group in {self.group_labels}:\n" \
