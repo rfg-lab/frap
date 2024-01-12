@@ -54,7 +54,7 @@ class PJSPlugin(PJSPluginABC):
     ABS_MEASUREMENTS: str = ['roi fluorescence (a.u.)', 'bg fluorescence (a.u.)', 'image mean (a.u.)', 'image mode (a.u.)', 'normalized fluorescence (dimensionless)']
     BOX_PLOT_MEASUREMENTS: List[str] = ['pre-bleach fluorescence (a.u.)', 'mobile fraction (%)', 'half time (s)'] 
     CORRELATION_MEASUREMENTS: List[str] = ['correlation data vs. FRAP model']
-    COLUMN_LIST_BM: List[str] = ['experimental group', 'experiment index', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS + CORRELATION_MEASUREMENTS
+    COLUMN_LIST_BM: List[str] = ['experimental group', 'experiment index', 'file name', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS + CORRELATION_MEASUREMENTS
 
     LN_2 = 0.6931471805599453  # ln(2) defined as a constant to save some time (used to convert time constant of FRAP fit into half time).
 
@@ -397,6 +397,8 @@ class PJSPlugin(PJSPluginABC):
                 all_data.loc[min_ind:max_ind, 'experiment index'] = ii
 
                 all_data.loc[min_ind:max_ind, 'time (s)'] = self.t
+
+                all_data.loc[min_ind:max_ind, 'file name'] = full_analysis_file_name
 
                 for themetric in self.ABS_MEASUREMENTS + self.BOX_PLOT_MEASUREMENTS + self. CORRELATION_MEASUREMENTS:
                     all_data.loc[min_ind:min_ind+msr_df.loc[themetric].size-1, themetric] = msr_df.loc[themetric].values
