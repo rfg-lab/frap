@@ -52,7 +52,7 @@ class PJSPlugin(PJSPluginABC):
     NTP_BM: int = 308
 
     ABS_MEASUREMENTS: str = ['roi fluorescence (a.u.)', 'bg fluorescence (a.u.)', 'image mean (a.u.)', 'image mode (a.u.)', 'normalized fluorescence (dimensionless)']
-    BOX_PLOT_MEASUREMENTS: List[str] = ['pre-bleach fluorescence (a.u.)', 'mobile fraction (%)', 'half time (s)'] 
+    BOX_PLOT_MEASUREMENTS: List[str] = ['background-corrected pre-bleach fluorescence (a.u.)', 'background and photobleaching-corrected pre-bleach fluorescence (dimensionless)', 'mobile fraction (%)', 'half time (s)'] 
     CORRELATION_MEASUREMENTS: List[str] = ['correlation data vs. FRAP model']
     COLUMN_LIST_BM: List[str] = ['experimental group', 'experiment index', 'file name', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS + CORRELATION_MEASUREMENTS
 
@@ -333,11 +333,14 @@ class PJSPlugin(PJSPluginABC):
         thebg = final_results_df.loc['bg fluorescence (a.u.)', :].to_numpy()
         theimmean = final_results_df.loc['image mean (a.u.)', :].to_numpy()
 
-        thefrap = ((theroi - thebg) / (theimmean - thebg))
+        theroicorrected = theroi - thebg
+        bgcorrected_prebleach = theroicorrected[:self.index_time_zero].mean()
+        thefrap = (theroicorrected / (theimmean - thebg))
         prebleach = thefrap[:self.index_time_zero].mean()
         postbleach = thefrap[self.index_time_zero]
         normfrap = (thefrap - postbleach) / (prebleach - postbleach)
-        final_results_df.loc['pre-bleach fluorescence (a.u.)', :] = prebleach
+        final_results_df.loc['background and photobleaching-corrected pre-bleach fluorescence (dimensionless)', :] = prebleach
+        final_results_df.loc['background-corrected pre-bleach fluorescence (a.u.)', :] = bgcorrected_prebleach
         final_results_df.loc['normalized fluorescence (dimensionless)', :] = normfrap
         
         # Now fit the results.
