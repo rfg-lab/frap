@@ -604,7 +604,7 @@ class PJSPlugin(PJSPluginABC):
         text = """Run the analysis (uncomment the code in this cell; otherwise see below to load analysis results from disk):"""
         nb['cells'].append(nbf.v4.new_markdown_cell(text))
 
-        # Find recoil velocity plugin index.
+        # Find plugin index.
         plugin_index = [ind for ind, x in enumerate(self.pjs.plugin_list) if x.name() == self.name()][0]
 
         code = f"# import sys\n" \
