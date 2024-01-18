@@ -9,8 +9,6 @@ from frap import PJSPlugin
 a = PyJAMAS()
 a.plugins.cbInstallPlugin('/Users/rodrigo/src/pyjamas_plugins/frap/frap.py')
 
-a.brush_size = 1
-
 parameters = {
     'folders': ['/Users/rodrigo/Images/AnaMaria/single_comparison/emb1', '/Users/rodrigo/Images/AnaMaria/single_comparison/emb2'],
     'analyze_flag': True,

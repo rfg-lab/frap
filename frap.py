@@ -42,7 +42,8 @@ class PJSPlugin(PJSPluginABC):
     GROUP_LABELS_BM: List[str] = ['group 1', 'group 2']
     ERR_STYLE_VALUE_BM: str = 'band'  # 'band' or 'bars'
     PLOT_STYLE_VALUE_BM: str = 'box'  # 'box' or 'violin'
-    LINE_WIDTH_BM: int = 3
+    LINE_WIDTH_BM: int = 3  # line width for plots.
+    BRUSH_SIZE: int = 1  # brush size for the roi used for annotations and background calculations; this could be exposed as a parameter, or set to self.pjs.brush_size.
 
     ROI_FILE_NAME: str = 'annotations_fraproi'  # the roi annotation file name must contain this string (but it could be longer)
     BG_FILE_NAME: str = 'annotations_background'  # the background annotation file name must contain this string (but it could be longer)
@@ -207,6 +208,8 @@ class PJSPlugin(PJSPluginABC):
         # Store currently open image before we open others.
         prev_image: numpy.ndarray = self.pjs.slices.copy()
         prev_wd: str = os.getcwd()
+        prev_brush_sz: int = self.pjs.brush_size
+        self.pjs.options.cbSetBrushSize(self.BRUSH_SIZE)
 
         for theimages, therois, thebgs in zip(self.all_images, self.all_rois, self.all_bgs):
             # Look for image file and load it.
@@ -270,6 +273,7 @@ class PJSPlugin(PJSPluginABC):
         # Restore GUI to its state before beginning batch analysis.
         self.pjs.io.cbLoadArray(prev_image)
         self.pjs.options.cbSetCWD(prev_wd)
+        self.pjs.options.cbSetBrushSize(prev_brush_sz)
 
         return True
 
