@@ -33,8 +33,8 @@ class PJSPlugin(PJSPluginABC):
     SCRIPT_FILENAME_APPENDIX_BM: str = '_analysis_script' + PyJAMAS.notebook_extension
     INTENSITY_FLAG_BM: bool = True  # Run intensity section of the analysis/plots?
     IMAGE_EXTENSION_BM: str = '.tif'
-    T_RES_BM: float = 4  # Time resolution in seconds.
-    XY_RES_BM: float = 16 / (60 * 1.5)  # Spatial resolution in microns.
+    T_RES_BM: float = 3  # Time resolution in seconds.
+    XY_RES_BM: float = 16. / 60.  # Spatial resolution in microns.
     INDEX_TIME_ZERO_BM: int = 2  # index = 0 would mean that the first time point after photobleaching is the first one in the movie.
     NUM_SLICES_FIT: Optional[int] = None  # How many time points after photobleaching to use for fitting. None for all available time points.
     R_MIN: float = 0.0  # Minimum correlation to consider fitting results usable.

@@ -9,23 +9,23 @@ from frap import PJSPlugin
 a = PyJAMAS()
 a.plugins.cbInstallPlugin('/Users/rodrigo/src/pyjamas_plugins/frap/frap.py')
 
-
+a.brush_size = 1
 
 parameters = {
-    'folders': ['/Users/rodrigo/Images/AnaMaria/FRAP_2/minimal_example_2'],
+    'folders': ['/Users/rodrigo/Images/AnaMaria/single_comparison/emb1', '/Users/rodrigo/Images/AnaMaria/single_comparison/emb2'],
     'analyze_flag': True,
     'analysis_filename_appendix': '_analysis',
     'analysis_extension': '.csv',
     'save_results': True,
-    'results_folder': '/Users/rodrigo/Images/AnaMaria/FRAP_2/minimal_example_2/results/',
+    'results_folder': '/Users/rodrigo/Images/AnaMaria/single_comparison/results/',
     'script_filename_appendix': '_analysis_script',
     't_res': 4,
-    'xy_res': 16 / (100 * 1.5),
+    'xy_res': 16 / (100),
     'num_slices_fit': None,
     'r_min': 0.0,
     'index_time_zero': 2,
     'plot_flag': True,
-    'names': ['yw'],
+    'names': ['emb1', 'emb2'],
     'err_style_value': 'band',
     'roi_annotations_filename': 'annotations_fraproi',
     'bg_annotations_filename': 'annotations_background',
