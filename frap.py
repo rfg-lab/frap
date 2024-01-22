@@ -171,8 +171,8 @@ class PJSPlugin(PJSPluginABC):
             new_annotations: List[str] = RUtils.extract_file_paths(
                 afolder, [PyJAMAS.data_extension, PyJAMAS.matlab_extension])
             
-            new_rois = [x for x in new_annotations if self.roi_annotations_filename in x]
-            new_bgs = [x for x in new_annotations if self.bg_annotations_filename in x]
+            new_rois = [x for x in new_annotations if x == self.roi_annotations_filename]
+            new_bgs = [x for x in new_annotations if x == self.bg_annotations_filename]
 
             self.all_rois.append(new_rois)
             self.all_bgs.append(new_bgs)
