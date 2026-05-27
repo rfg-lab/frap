@@ -53,14 +53,14 @@ class PJSPlugin(PJSPluginABC):
     NTP_BM: int = 308
 
     ABS_MEASUREMENTS: str = ['roi fluorescence (a.u.)', 'bg fluorescence (a.u.)', 'image mean (a.u.)', 'image mode (a.u.)', 'normalized fluorescence (dimensionless)']
-    BOX_PLOT_MEASUREMENTS: List[str] = ['background-corrected pre-bleach fluorescence (a.u.)', 'background and photobleaching-corrected pre-bleach fluorescence (dimensionless)', 'mobile fraction (%)', 'half time (s)'] 
+    BOX_PLOT_MEASUREMENTS: List[str] = ['mobile fraction (%)', 'half time (s)'] 
     CORRELATION_MEASUREMENTS: List[str] = ['correlation data vs. FRAP model']
     COLUMN_LIST_BM: List[str] = ['experimental group', 'experiment index', 'file name', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS + CORRELATION_MEASUREMENTS
 
     LN_2 = 0.6931471805599453  # ln(2) defined as a constant to save some time (used to convert time constant of FRAP fit into half time).
 
     def name(self) -> str:
-        return 'FRAP'
+        return 'FRAP_New2026'
 
     def run(self, parameters: dict) -> bool:
         continue_flag: bool = True
@@ -156,6 +156,7 @@ class PJSPlugin(PJSPluginABC):
         self.roi_annotations_filename: str = parameters.get('roi_annotations_filename', PJSPlugin.ROI_FILE_NAME)
         # Background annotations file name.
         self.bg_annotations_filename: str = parameters.get('bg_annotations_filename', PJSPlugin.BG_FILE_NAME)
+
 
         # Find out the roi, bg and image files.
         self.all_rois: List = []
@@ -337,14 +338,11 @@ class PJSPlugin(PJSPluginABC):
         thebg = final_results_df.loc['bg fluorescence (a.u.)', :].to_numpy()
         theimmean = final_results_df.loc['image mean (a.u.)', :].to_numpy()
 
-        theroicorrected = theroi - thebg
-        bgcorrected_prebleach = theroicorrected[:self.index_time_zero].mean()
-        thefrap = (theroicorrected / (theimmean - thebg))
-        prebleach = thefrap[:self.index_time_zero].mean()
-        postbleach = thefrap[self.index_time_zero]
-        normfrap = (thefrap - postbleach) / (prebleach - postbleach)
-        final_results_df.loc['background and photobleaching-corrected pre-bleach fluorescence (dimensionless)', :] = prebleach
-        final_results_df.loc['background-corrected pre-bleach fluorescence (a.u.)', :] = bgcorrected_prebleach
+        theupfrap = (theroi - thebg) - (theroi[self.index_time_zero]-thebg[self.index_time_zero])
+        thedownfrap = (theroi[:self.index_time_zero].mean() - thebg[:self.index_time_zero].mean())-(theroi[self.index_time_zero]-thebg[self.index_time_zero])
+        themultfrap = (theimmean[:self.index_time_zero].mean() - thebg[:self.index_time_zero].mean()) / (theimmean-thebg)
+        normfrap = (theupfrap / thedownfrap) * themultfrap
+
         final_results_df.loc['normalized fluorescence (dimensionless)', :] = normfrap
         
         # Now fit the results.
@@ -492,7 +490,7 @@ class PJSPlugin(PJSPluginABC):
                 # whis is the proportion of the IQR past the low and high quartiles to extend the plot whiskers.
                 # Points outside this range will be identified as outliers (and error bars will ignore them).
                 ax = sns.boxplot(x='experimental group', y=a_measurement, data=thedata, hue='experimental group',
-                                 dodge=False,
+                                 legend='brief', dodge=False,
                                  whis=100000, palette=a_palette)
             elif self.plot_style_value == 'violin':
                 ax = sns.violinplot(x='experimental group', y=a_measurement, data=thedata, hue='experimental group',
@@ -708,7 +706,7 @@ class PJSPlugin(PJSPluginABC):
         code = f"@widgets.interact(metric=BOX_PLOTS)\n" \
                f"def box_plots(metric):\n"
         if self.plot_style_value == 'box':
-            code += f"    ax = sns.boxplot(x='experimental group', y=metric, data=thedata, hue='experimental group', dodge=False, whis=100000, palette=a_palette)\n"
+            code += f"    ax = sns.boxplot(x='experimental group', y=metric, data=thedata, hue='experimental group', legend='brief', dodge=False, whis=100000, palette=a_palette)\n"
         elif self.plot_style_value == 'violin':
             code += f"    ax = sns.violinplot(x='experimental group', y=metric, data=thedata, hue='experimental group', legend='brief', dodge=False)\n"
 
