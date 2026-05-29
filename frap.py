@@ -53,14 +53,14 @@ class PJSPlugin(PJSPluginABC):
     NTP_BM: int = 308
 
     ABS_MEASUREMENTS: str = ['roi fluorescence (a.u.)', 'bg fluorescence (a.u.)', 'image mean (a.u.)', 'image mode (a.u.)', 'normalized fluorescence (dimensionless)']
-    BOX_PLOT_MEASUREMENTS: List[str] = ['mobile fraction (%)', 'half time (s)'] 
+    BOX_PLOT_MEASUREMENTS: List[str] = ['background-corrected pre-bleach fluorescence (a.u.)', 'mobile fraction (%)', 'half time (s)'] 
     CORRELATION_MEASUREMENTS: List[str] = ['correlation data vs. FRAP model']
     COLUMN_LIST_BM: List[str] = ['experimental group', 'experiment index', 'file name', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS + CORRELATION_MEASUREMENTS
 
     LN_2 = 0.6931471805599453  # ln(2) defined as a constant to save some time (used to convert time constant of FRAP fit into half time).
 
     def name(self) -> str:
-        return 'FRAP_New2026'
+        return 'FRAP'
 
     def run(self, parameters: dict) -> bool:
         continue_flag: bool = True
@@ -338,12 +338,15 @@ class PJSPlugin(PJSPluginABC):
         thebg = final_results_df.loc['bg fluorescence (a.u.)', :].to_numpy()
         theimmean = final_results_df.loc['image mean (a.u.)', :].to_numpy()
 
-        theupfrap = (theroi - thebg) - (theroi[self.index_time_zero]-thebg[self.index_time_zero])
-        thedownfrap = (theroi[:self.index_time_zero].mean() - thebg[:self.index_time_zero].mean())-(theroi[self.index_time_zero]-thebg[self.index_time_zero])
+        theroicorrected = theroi - thebg
+        bgcorrected_prebleach = theroicorrected[:self.index_time_zero].mean()
+        thenumfrap = theroicorrected - (theroi[self.index_time_zero]-thebg[self.index_time_zero])
+        thedenomfrap = (theroi[:self.index_time_zero].mean() - thebg[:self.index_time_zero].mean())-(theroi[self.index_time_zero]-thebg[self.index_time_zero])
         themultfrap = (theimmean[:self.index_time_zero].mean() - thebg[:self.index_time_zero].mean()) / (theimmean-thebg)
-        normfrap = (theupfrap / thedownfrap) * themultfrap
-
+        normfrap = (thenumfrap / thedenomfrap) * themultfrap
+        
         final_results_df.loc['normalized fluorescence (dimensionless)', :] = normfrap
+        final_results_df.loc['background-corrected pre-bleach fluorescence (a.u.)', :] = bgcorrected_prebleach
         
         # Now fit the results.
         end_fit: int = normfrap.shape[0]+1 if not self.num_slices_fit else self.index_time_zero+self.num_slices_fit+1
