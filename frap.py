@@ -373,6 +373,9 @@ class PJSPlugin(PJSPluginABC):
             numpy.zeros((n_files_to_analyze * self.ntp,
                          len(self.column_list))),
             columns=self.column_list)
+        
+        # These columns store strings; keep them as object to avoid dtype warnings on assignment.
+        all_data = all_data.astype({'experimental group': object, 'file name': object})
 
         msr_df: Optional[DataFrame] = None
         min_ind: int = -1
