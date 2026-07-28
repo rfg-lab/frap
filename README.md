@@ -62,8 +62,6 @@ Modify the parameters as necessary:
 
 **'plot_style_value'**: plot style for box plots (e.g. for half-time or mobile fraction); 'box' for a box-whisker plot, 'violin' for a violin plot.
 
-**'line_width'**: width of the lines in plots in pixels.
-
 Select "Cool!" to proceed with the analysis. The plugin will run through all the selected file groups. The analysis can  be visualized using the Jupyter notebook saved in the *results_folder*:
 
 ![Run analysis](./docs/run_analysis.gif)
