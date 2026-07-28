@@ -1,7 +1,7 @@
 import sys
 from datetime import datetime
 import os
-from typing import Dict, List, Optional, Tuple
+from typing import Optional
 import warnings
 
 import matplotlib.pyplot as plt
@@ -22,7 +22,7 @@ from pyjamas.rutils import RUtils
 class PJSPlugin(PJSPluginABC):
     BATCH_MEASURE_SCRIPT: str = f"import sys\nsys.path.extend(['{PyJAMAS.folder.rstrip('/pyjamas')}'])\nfrom pyjamas.pjscore import PyJAMAS\na = PyJAMAS()\na.plugin_list[[i for i, aplugin in enumerate(a.plugin_list) if aplugin.name()=='FRAP'][0]].run(parameters)"
 
-    DIRS_BM: List[str] = ['', '']
+    DIRS_BM: list[str] = ['', '']
     ANALYZE_FLAG_BM: bool = True
     ANALYSIS_FILENAME_APPENDIX_BM: str = '_analysis'
     ANALYSIS_EXTENSION_BM: str = '.csv'
@@ -39,7 +39,7 @@ class PJSPlugin(PJSPluginABC):
     NUM_SLICES_FIT: Optional[int] = None  # How many time points after photobleaching to use for fitting. None for all available time points.
     R_MIN: float = 0.0  # Minimum correlation to consider fitting results usable.
     PLOT_FLAG_BM: bool = False  # Generate and display plots.
-    GROUP_LABELS_BM: List[str] = ['group 1', 'group 2']
+    GROUP_LABELS_BM: list[str] = ['group 1', 'group 2']
     ERR_STYLE_VALUE_BM: str = 'band'  # 'band' or 'bars'
     PLOT_STYLE_VALUE_BM: str = 'box'  # 'box' or 'violin'
     LINE_WIDTH_BM: int = 3  # line width for plots.
@@ -53,9 +53,9 @@ class PJSPlugin(PJSPluginABC):
     NTP_BM: int = 308
 
     ABS_MEASUREMENTS: str = ['roi fluorescence (a.u.)', 'bg fluorescence (a.u.)', 'image mean (a.u.)', 'image mode (a.u.)', 'normalized fluorescence (dimensionless)']
-    BOX_PLOT_MEASUREMENTS: List[str] = ['background-corrected pre-bleach fluorescence (a.u.)', 'background and photobleaching-corrected pre-bleach fluorescence (dimensionless)', 'mobile fraction (%)', 'half time (s)'] 
-    CORRELATION_MEASUREMENTS: List[str] = ['correlation data vs. FRAP model']
-    COLUMN_LIST_BM: List[str] = ['experimental group', 'experiment index', 'file name', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS + CORRELATION_MEASUREMENTS
+    BOX_PLOT_MEASUREMENTS: list[str] = ['background-corrected pre-bleach fluorescence (a.u.)', 'background and photobleaching-corrected pre-bleach fluorescence (dimensionless)', 'mobile fraction (%)', 'half time (s)'] 
+    CORRELATION_MEASUREMENTS: list[str] = ['correlation data vs. FRAP model']
+    COLUMN_list_BM: list[str] = ['experimental group', 'experiment index', 'file name', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS + CORRELATION_MEASUREMENTS
 
     LN_2 = 0.6931471805599453  # ln(2) defined as a constant to save some time (used to convert time constant of FRAP fit into half time).
 
@@ -113,9 +113,9 @@ class PJSPlugin(PJSPluginABC):
         if parameters is None or parameters is False:
             parameters = {}
 
-        self.folders: List[str] = parameters.get('folders', PJSPlugin.DIRS_BM)
+        self.folders: list[str] = parameters.get('folders', PJSPlugin.DIRS_BM)
         PJSPlugin.DIRS_BM = self.folders
-        self.group_labels: List[str] = parameters.get('names', PJSPlugin.GROUP_LABELS_BM)
+        self.group_labels: list[str] = parameters.get('names', PJSPlugin.GROUP_LABELS_BM)
         PJSPlugin.GROUP_LABELS_BM = self.group_labels
 
         self.analyze_flag: bool = parameters.get(
@@ -159,17 +159,17 @@ class PJSPlugin(PJSPluginABC):
 
 
         # Find out the roi, bg and image files.
-        self.all_rois: List = []
-        self.all_bgs: List = []
-        self.all_images: List = []
-        self.all_labels: List = []
+        self.all_rois: list = []
+        self.all_bgs: list = []
+        self.all_images: list = []
+        self.all_labels: list = []
         
         for ii, afolder in enumerate(self.folders):
             if afolder == '' or not os.path.isdir(afolder):
                 self.pjs.statusbar.showMessage(f'{afolder} is not a folder.')
                 continue
 
-            new_annotations: List[str] = RUtils.extract_file_paths(
+            new_annotations: list[str] = RUtils.extract_file_paths(
                 afolder, [PyJAMAS.data_extension, PyJAMAS.matlab_extension])
             
             new_rois = [x for x in new_annotations if self.roi_annotations_filename in x]
@@ -179,7 +179,7 @@ class PJSPlugin(PJSPluginABC):
             self.all_bgs.append(new_bgs)
             self.all_labels.append([self.group_labels[ii] for x in range(len(new_rois))])
 
-            new_images: List[str] = RUtils.extract_file_paths(afolder, PyJAMAS.image_extensions)
+            new_images: list[str] = RUtils.extract_file_paths(afolder, PyJAMAS.image_extensions)
             self.all_images.append([x for x in new_images])
 
         # Generate and display plots.
@@ -197,7 +197,7 @@ class PJSPlugin(PJSPluginABC):
         # Read all data and compile into DataFrames.
         self.compile_data_flag: bool = PJSPlugin.COMPILE_DATA_FLAG_BM
         self.ntp: int = PJSPlugin.NTP_BM
-        self.column_list: List[str] = PJSPlugin.COLUMN_LIST_BM
+        self.column_list: list[str] = PJSPlugin.COLUMN_list_BM
         self.t = numpy.nan * numpy.zeros(self.ntp)
         self.t[0:self.index_time_zero] = numpy.arange(self.index_time_zero) - self.index_time_zero
         self.t[self.index_time_zero:] = numpy.arange(self.ntp-self.index_time_zero)
@@ -278,7 +278,7 @@ class PJSPlugin(PJSPluginABC):
 
         return True
 
-    def measure_frap_roi(self, first_index: int = -1, last_index: int = -1,  filename: Optional[str] = None) -> Optional[Dict]:
+    def measure_frap_roi(self, first_index: int = -1, last_index: int = -1,  filename: Optional[str] = None) -> Optional[dict]:
         # All the parameters you need are read in _read_parameters (xy_res, t_res, index_time_zero)
         # Implement measurements here.
 
@@ -317,7 +317,7 @@ class PJSPlugin(PJSPluginABC):
         # :param slices: slice indexes -start at 0-.
         # :return: data frame with the measurements, or None if there was a problem.
 
-        row_names: List[str] = self.column_list[2:]
+        row_names: list[str] = self.column_list[2:]
 
         rows: int = len(row_names)
         columns: int = slices.shape[0]
@@ -365,7 +365,7 @@ class PJSPlugin(PJSPluginABC):
         return final_results_df
 
     @classmethod
-    def frap_fit(cls, x: numpy.ndarray, coeffs: Tuple[float, float]) -> numpy.ndarray:
+    def frap_fit(cls, x: numpy.ndarray, coeffs: tuple[float, float]) -> numpy.ndarray:
         return coeffs[0] * (1. - numpy.exp(- x / coeffs[1]))
 
     def _combine_measured_data(self) -> pd.DataFrame:
