@@ -9,6 +9,10 @@ from frap import PJSPlugin
 a = PyJAMAS()
 a.plugins.cbInstallPlugin('/Users/rodrigo/src/pyjamas_plugins/frap/frap.py')
 
+plugin_index = [ind for ind, x in enumerate(
+    a.plugin_list) if x.name() == 'FRAP'][-1]
+b = a.plugin_list[plugin_index]
+
 parameters = {
     'folders': ['/Users/rodrigo/Images/AnaMaria/single_comparison/emb1', '/Users/rodrigo/Images/AnaMaria/single_comparison/emb2'],
     'analyze_flag': True,
@@ -29,19 +33,5 @@ parameters = {
     'bg_annotations_filename': 'annotations_background',
 }
 
-plugin_index = [ind for ind, x in enumerate(
-    a.plugin_list) if x.name() == 'FRAP'][-1]
-b = a.plugin_list[plugin_index]
 
-## These lines essentially run b.batch_measure()------------
-b._read_parameters(parameters)
-b._measure_data(parameters) ## THIS WRITES A .CSV FILE IN THE CWD WHICH SHOULD NOT BE THERE.
-all_data = b._combine_measured_data()
-data_path: str = b._save_data(all_data, parameters)
-b._save_notebook(parameters, data_path)
-## ---------------------------------------------------------
-#b._plot_data(b._combine_measured_data())
-#b.batch_measure(parameters)
-#b.run(parameters)
-
-#a.plugin_list[plugin_index].run(parameters)
+b.run(parameters)

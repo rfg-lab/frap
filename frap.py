@@ -2,16 +2,11 @@ import sys
 from datetime import datetime
 import os
 from typing import Optional
-import warnings
 
-import matplotlib.pyplot as plt
-import nbformat as nbf
-from nbformat.notebooknode import NotebookNode
 import numpy
 import pandas as pd
 from pandas.core.frame import DataFrame
 from scipy.optimize import leastsq
-import seaborn as sns
 
 from pyjamas.pjscore import PyJAMAS
 from pyjamas.rplugins.base import PJSPluginABC
@@ -38,11 +33,9 @@ class PJSPlugin(PJSPluginABC):
     INDEX_TIME_ZERO_BM: int = 2  # index = 0 would mean that the first time point after photobleaching is the first one in the movie.
     NUM_SLICES_FIT: Optional[int] = None  # How many time points after photobleaching to use for fitting. None for all available time points.
     R_MIN: float = 0.0  # Minimum correlation to consider fitting results usable.
-    PLOT_FLAG_BM: bool = False  # Generate and display plots.
     GROUP_LABELS_BM: list[str] = ['group 1', 'group 2']
     ERR_STYLE_VALUE_BM: str = 'band'  # 'band' or 'bars'
-    PLOT_STYLE_VALUE_BM: str = 'box'  # 'box' or 'violin'
-    LINE_WIDTH_BM: int = 3  # line width for plots.
+    PLOT_STYLE_VALUE_BM: str = 'box'  # 'box' or 'violin' or 'strip'
     BRUSH_SIZE: int = 1  # brush size for the roi used for annotations and background calculations; this could be exposed as a parameter, or set to self.pjs.brush_size.
 
     ROI_FILE_NAME: str = 'annotations_fraproi'  # the roi annotation file name must contain this string (but it could be longer)
@@ -55,11 +48,18 @@ class PJSPlugin(PJSPluginABC):
     ABS_MEASUREMENTS: str = ['roi fluorescence (a.u.)', 'bg fluorescence (a.u.)', 'image mean (a.u.)', 'image mode (a.u.)', 'normalized fluorescence (dimensionless)']
     BOX_PLOT_MEASUREMENTS: list[str] = ['background-corrected pre-bleach fluorescence (a.u.)', 'background and photobleaching-corrected pre-bleach fluorescence (dimensionless)', 'mobile fraction (%)', 'half time (s)'] 
     CORRELATION_MEASUREMENTS: list[str] = ['correlation data vs. FRAP model']
-    COLUMN_list_BM: list[str] = ['experimental group', 'experiment index', 'file name', 'time (s)'] + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS + CORRELATION_MEASUREMENTS
+    X_FEATURE_LIST_BM: list[str] = ['time (s)']  # list of columns to use as x features for plots.
+    COLUMN_LIST_BM: list[str] = ['experimental group', 'experiment index', 'file name'] + X_FEATURE_LIST_BM + ABS_MEASUREMENTS + BOX_PLOT_MEASUREMENTS + CORRELATION_MEASUREMENTS
 
     LN_2 = 0.6931471805599453  # ln(2) defined as a constant to save some time (used to convert time constant of FRAP fit into half time).
 
     def name(self) -> str:
+        self.x_feature_list = self.X_FEATURE_LIST_BM
+        self.measurement_list = self.ABS_MEASUREMENTS
+        self.box_plot_measurements = self.BOX_PLOT_MEASUREMENTS
+        self.plot_style_value = self.PLOT_STYLE_VALUE_BM
+        self.err_style_value = self.ERR_STYLE_VALUE_BM
+
         return 'FRAP'
 
     def run(self, parameters: dict) -> bool:
@@ -72,16 +72,16 @@ class PJSPlugin(PJSPluginABC):
 
         continue_flag = ui.result()
 
-        if not continue_flag:
-            return False
-            
-        try:
-            parameters = eval(ui.parameters())
-        except SyntaxError as err:
-            print(f"Syntax error: {err}")
-            return False
+        if continue_flag:            
+            try:
+                parameters = eval(ui.parameters())
+            except SyntaxError as err:
+                print(f"Syntax error: {err}")
+                return False
 
-        return self.batch_measure(parameters)
+            return self.batch_measure(parameters)
+        else:
+            return False
 
     def batch_measure(self, parameters: dict) -> bool:
         self._read_parameters(parameters)
@@ -92,12 +92,18 @@ class PJSPlugin(PJSPluginABC):
         if self.compile_data_flag:
             all_data = self._combine_measured_data()
 
-            if self.plot_flag:
-                self._plot_data(all_data)
-
             if self.save_results:
                 data_path: str = self._save_data(all_data, parameters)
-                self._save_notebook(parameters, data_path)
+
+                # Create metric catalog.
+                parameters['x_features'] = self.x_feature_list
+                parameters['time_measurements'] = self.measurement_list
+                parameters['box_plot_measurements'] = self.box_plot_measurements
+                parameters['plot_style_value'] = self.plot_style_value
+                parameters['err_style_value'] = self.err_style_value
+
+                self.pjs.batch._generate_notebook(os.path.join(self.pjs.folder, "notebooks", "batch_measure.ipynb"), data_path, parameters)
+                self.pjs.batch._generate_notebook(os.path.join(self.pjs.folder, "notebooks", "batch_measure.py"), data_path, parameters)
 
         self.pjs.statusbar.showMessage(
             f"Analysis results stored in {parameters.get('results_folder')}.")
@@ -105,7 +111,7 @@ class PJSPlugin(PJSPluginABC):
         return True
 
     def _param_str(self) -> str:
-        param_str: str = f"{{\n\t'folders': {self.folders},  # list with full paths to folders containing data subfolders.\n\t'names': {self.group_labels},  # name for experimental groups.\n\t'roi_annotations_filename': '{self.roi_annotations_filename}',  # name of file containing roi annotations for each folder.\n\t'bg_annotations_filename': '{self.bg_annotations_filename}',  # name of file containing background annotations for each folder.\n\t'analyze_flag': {self.analyze_flag},  # True if data must be analyzed, False to read previous analysis results.\n\t'analysis_filename_appendix': '{self.analysis_filename_appendix}',  # appendix to add to each file name to create a new file storing the analysis results.\n\t'save_results': {self.save_results},  # True to save results to disk, False otherwise.\n\t'results_folder': '{self.results_folder}',  # path to folder where combined results should be stored.\n\t't_res': {self.t_res},  # temporal resolution in seconds.\n\t'xy_res': {self.xy_res},  # spatial resolution in microns.\n\t'index_time_zero': {self.index_time_zero},  # index of the first time point after photobleaching (e.g. if two images were acquired before photobleaching, this should be 2).\n\t'num_slices_fit': {self.num_slices_fit},  # Number of slices after index_time_zero to use for fitting. None if all available slices.\n\t'r_min': {self.r_min},  # Minimum correlation coefficient between FRAP data and exponential model to consider a good fit.\n\t'plot_flag': {self.plot_flag},  # True to generate and display plots, False otherwise.\n\t'err_style_value': '{self.err_style_value}',  # 'band' or 'bars'.\n\t'plot_style_value': '{self.plot_style_value}',  # 'box' for a box-whisker plot, 'violin' for a violin plot.\n\t'line_width': {self.line_width},  # width in pixels of the lines in plots.\n}}"
+        param_str: str = f"{{\n\t'folders': {self.folders},  # list with full paths to folders containing data subfolders.\n\t'names': {self.group_labels},  # name for experimental groups.\n\t'roi_annotations_filename': '{self.roi_annotations_filename}',  # name of file containing roi annotations for each folder.\n\t'bg_annotations_filename': '{self.bg_annotations_filename}',  # name of file containing background annotations for each folder.\n\t'analyze_flag': {self.analyze_flag},  # True if data must be analyzed, False to read previous analysis results.\n\t'analysis_filename_appendix': '{self.analysis_filename_appendix}',  # appendix to add to each file name to create a new file storing the analysis results.\n\t'save_results': {self.save_results},  # True to save results to disk, False otherwise.\n\t'results_folder': '{self.results_folder}',  # path to folder where combined results should be stored.\n\t't_res': {self.t_res},  # temporal resolution in seconds.\n\t'xy_res': {self.xy_res},  # spatial resolution in microns.\n\t'index_time_zero': {self.index_time_zero},  # index of the first time point after photobleaching (e.g. if two images were acquired before photobleaching, this should be 2).\n\t'num_slices_fit': {self.num_slices_fit},  # Number of slices after index_time_zero to use for fitting. None if all available slices.\n\t'r_min': {self.r_min},  # Minimum correlation coefficient between FRAP data and exponential model to consider a good fit.\n\t'err_style_value': '{self.err_style_value}',  # 'band' or 'bars'.\n\t'plot_style_value': '{self.plot_style_value}',  # 'box', 'violin' or 'strip'.\n}}"
 
         return param_str
 
@@ -183,21 +189,16 @@ class PJSPlugin(PJSPluginABC):
             self.all_images.append([x for x in new_images])
 
         # Generate and display plots.
-        self.plot_flag: bool = parameters.get(
-            'plot_flag', PJSPlugin.PLOT_FLAG_BM)
-        PJSPlugin.PLOT_FLAG_BM = self.plot_flag
         self.err_style_value: str = parameters.get(
             'err_style_value', PJSPlugin.ERR_STYLE_VALUE_BM)
         PJSPlugin.ERR_STYLE_VALUE_BM = self.err_style_value
         self.plot_style_value: str = parameters.get(
             'plot_style_value', PJSPlugin.PLOT_STYLE_VALUE_BM)
         PJSPlugin.PLOT_STYLE_VALUE_BM = self.plot_style_value
-        self.line_width: int = parameters.get('line_width', PJSPlugin.LINE_WIDTH_BM)
-        PJSPlugin.LINE_WIDTH_BM = self.line_width
         # Read all data and compile into DataFrames.
         self.compile_data_flag: bool = PJSPlugin.COMPILE_DATA_FLAG_BM
         self.ntp: int = PJSPlugin.NTP_BM
-        self.column_list: list[str] = PJSPlugin.COLUMN_list_BM
+        self.column_list: list[str] = PJSPlugin.COLUMN_LIST_BM
         self.t = numpy.nan * numpy.zeros(self.ntp)
         self.t[0:self.index_time_zero] = numpy.arange(self.index_time_zero) - self.index_time_zero
         self.t[self.index_time_zero:] = numpy.arange(self.ntp-self.index_time_zero)
@@ -282,7 +283,7 @@ class PJSPlugin(PJSPluginABC):
         # All the parameters you need are read in _read_parameters (xy_res, t_res, index_time_zero)
         # Implement measurements here.
 
-        theresults: Dict = {}
+        theresults: dict = {}
 
         if filename == '' or filename is False or filename is None or \
                 first_index is False or first_index is None or last_index is False or last_index is None:
@@ -421,121 +422,6 @@ class PJSPlugin(PJSPluginABC):
                 
         return all_data
 
-    def _plot_data(self, all_data: pd.DataFrame) -> bool:
-        # We are going to plot A LOT. So we silence the warning that too many plots were opened.
-        warnings.filterwarnings(
-            "ignore", message="More than 20 figures have been opened.")
-
-        self._setup_plots()
-
-        # Mean plots comparing multiple groups.
-        n_groups: int = len(numpy.unique(all_data['experimental group']))
-        a_palette = sns.color_palette('bright',
-                                      n_groups)  # The "bright" colour palette will cycle for more than 10 colours.
-
-        # todo: outward pointing ticks, axes units.
-        for a_measurement in self.ABS_MEASUREMENTS:
-            plt.figure()
-            ax = sns.lineplot(x='time (s)', y=a_measurement, hue='experimental group', data=all_data,
-                              errorbar='se',
-                              err_style=self.err_style_value, lw=self.line_width, palette=a_palette)
-            ax.legend(frameon=False)
-
-            if not numpy.isinf(ax.dataLim.ymax):
-                ax.set_ylim([min(ax.dataLim.ymin - abs(.05 * ax.dataLim.ymin), 0),
-                             ax.dataLim.ymax + abs(.05 * ax.dataLim.ymax)])
-
-            sns.despine()
-            plt.show()
-
-        # Plot individual curves for each of the folders.
-        # All in the same plot.
-        for a_measurement in self.ABS_MEASUREMENTS:
-            plt.figure()
-            ax = sns.lineplot(x='time (s)', y=a_measurement, hue='experimental group', data=all_data, estimator=None,
-                              units='experiment index', lw=self.line_width, palette=a_palette)
-            if not numpy.isinf(ax.dataLim.ymax):
-                ax.set_ylim([min(ax.dataLim.ymin - abs(.05 * ax.dataLim.ymin), 0),
-                             ax.dataLim.ymax + abs(.05 * ax.dataLim.ymax)])
-            handles, labels = ax.get_legend_handles_labels()
-            ax.legend(handles=handles[0:], labels=labels[0:], frameon=False)
-
-            sns.despine()
-            plt.show()
-
-            # Each group independently, color-coding based on experiment index within the group.
-            for a_group in self.group_labels:
-                thedata = all_data[all_data['experimental group'] == a_group]
-
-                if numpy.array(thedata).size == 0:
-                    continue
-
-                n_exp: int = len(numpy.unique(
-                    thedata['experiment index']).astype(int))
-
-                plt.figure()
-                ax = sns.lineplot(x='time (s)', y=a_measurement, hue='experiment index', data=thedata,
-                                  estimator=None, units='experiment index', lw=self.line_width,
-                                  palette=sns.color_palette("husl",
-                                                            n_exp))  # draw evenly-spaced colors in a circular color space
-                if not numpy.isinf(ax.dataLim.ymax):
-                    ax.set_ylim([min(ax.dataLim.ymin - abs(.05 * ax.dataLim.ymin), 0),
-                                 ax.dataLim.ymax + abs(.05 * ax.dataLim.ymax)])
-                ax.legend([str(x) for x in range(n_exp)],
-                          frameon=False, title=a_group)
-                sns.despine()
-                plt.show()
-
-        # Box plots for metrics that summarize experiments with a number each (eg. area rate constant).
-        # The rate constant is the same for all the time points of a given image, so we only take the first
-        # value per image.
-        # sort=False is important to preserve the order of the experimental groups, so that labels in the
-        # plots below are correct.
-        thedata = all_data.groupby(
-            ['experimental group', 'experiment index'], as_index=False, sort=False).first()
-
-        for a_measurement in self.BOX_PLOT_MEASUREMENTS:
-            plt.figure()
-
-            if self.plot_style_value == 'box':
-                # whis is the proportion of the IQR past the low and high quartiles to extend the plot whiskers.
-                # Points outside this range will be identified as outliers (and error bars will ignore them).
-                ax = sns.boxplot(x='experimental group', y=a_measurement, data=thedata, hue='experimental group',
-                                 legend='brief', dodge=False,
-                                 whis=100000, palette=a_palette)
-            elif self.plot_style_value == 'violin':
-                ax = sns.violinplot(x='experimental group', y=a_measurement, data=thedata, hue='experimental group',
-                                    legend='brief', dodge=False)
-
-            ax.legend(frameon=False)
-
-            ax = sns.stripplot(x='experimental group', y=a_measurement, data=thedata, color='k', alpha=0.75, size=6,
-                               dodge=False,
-                               jitter=0.05)
-            if not numpy.isinf(ax.dataLim.ymax):
-                ax.set_ylim([min(ax.dataLim.ymin - abs(.05 * ax.dataLim.ymin), 0),
-                             ax.dataLim.ymax + abs(.05 * ax.dataLim.ymax)])
-
-            sns.despine()
-            plt.show()
-
-        return True
-
-    def _setup_plots(self) -> bool:
-        sns.set()
-        sns.set_style("white")
-
-        plt.rcParams['font.size'] = 14
-        plt.rcParams['font.weight'] = 'bold'
-        plt.rcParams['xtick.labelsize'] = 16
-        plt.rcParams['ytick.labelsize'] = 16
-        plt.rcParams['axes.labelsize'] = 18
-        plt.rcParams['axes.labelweight'] = 'bold'
-        plt.rcParams['legend.fontsize'] = 14
-        plt.rcParams['figure.figsize'] = [8, 6]
-
-        return True
-
 
     def _save_data(self, all_data: pd.DataFrame, parameters: dict) -> str:
         # Returns the path where the data were saved.
@@ -564,168 +450,4 @@ class PJSPlugin(PJSPluginABC):
             print(
                 f"parameters = {str(parameters)}\n{PJSPlugin.BATCH_MEASURE_SCRIPT}", file=f)
 
-        # Save all open figures.
-        for index in plt.get_fignums():
-            plt.figure(index)
-            plt.savefig(filepath + f"_{index:03}.svg")
-            plt.savefig(filepath + f"_{index:03}.png")
-            plt.close()
-
         return filepath
-
-
-    def _save_notebook(self, parameters: dict, data_path: str) -> bool:
-        nb: NotebookNode = self._save_widget_notebook_setup(
-            data_path, parameters)
-        nb.cells.extend(self._save_widget_notebook_meanplots(parameters).cells)
-        nb.cells.extend(self._save_widget_notebook_singleplots().cells)
-        nb.cells.extend(self._save_widget_notebook_boxplots().cells)
-
-        nb['metadata'].update({'language_info': {'name': 'python'}})
-
-        fname = RUtils.set_extension(data_path, PyJAMAS.notebook_extension)
-
-        with open(fname, 'w', encoding="utf-8") as f:
-            nbf.write(nb, f)
-
-        return True
-
-
-    def _save_widget_notebook_setup(self, data_path: str, parameters: dict) -> NotebookNode:
-        nb: NotebookNode = nbf.v4.new_notebook()
-        nb['cells'] = []
-
-        text = f"""# FRAP analysis notebook {data_path[data_path.rfind(os.sep)+1:]}"""
-        nb['cells'].append(nbf.v4.new_markdown_cell(text))
-
-        text = """We start by importing the packages necessary to run and plot the analysis. We also create lists that define what we will be plotting."""
-        nb['cells'].append(nbf.v4.new_markdown_cell(text))
-
-        code = f"import ipywidgets as widgets\n" \
-               f"import matplotlib\n" \
-               f"import matplotlib.pyplot as plt\n" \
-               f"%matplotlib inline\n" \
-               f"import numpy\n" \
-               f"import pandas as pd\n" \
-               f"import seaborn as sns"
-        nb['cells'].append(nbf.v4.new_code_cell(code))
-
-        code = f"TIME_PLOTS = {self.ABS_MEASUREMENTS}\n" \
-               f"BOX_PLOTS = {self.BOX_PLOT_MEASUREMENTS}"
-        nb['cells'].append(nbf.v4.new_code_cell(code))
-
-        text = """Run the analysis (uncomment the code in this cell; otherwise see below to load analysis results from disk):"""
-        nb['cells'].append(nbf.v4.new_markdown_cell(text))
-
-        # Find plugin index.
-        plugin_index = [ind for ind, x in enumerate(self.pjs.plugin_list) if x.name() == self.name()][0]
-
-        code = f"# import sys\n" \
-               f"# sys.path.extend(['{PyJAMAS.folder.rstrip('/pyjamas')}'])\n" \
-               f"# from pyjamas.pjscore import PyJAMAS\n\n" \
-               f"# a = PyJAMAS()\n\n" \
-               f"# parameters = {str(parameters)}\n\n" \
-               f"# a.plugin_list[{plugin_index}].run(parameters)"
-        nb['cells'].append(nbf.v4.new_code_cell(code))
-
-        text = """Or load analysis results from disk:"""
-        nb['cells'].append(nbf.v4.new_markdown_cell(text))
-
-        code = f"all_data = pd.read_csv('{RUtils.set_extension(data_path + parameters.get('analysis_filename_appendix', PJSPlugin.ANALYSIS_FILENAME_APPENDIX_BM), parameters.get('analysis_extension', PJSPlugin.ANALYSIS_EXTENSION_BM))}')"
-        nb['cells'].append(nbf.v4.new_code_cell(code))
-
-        text = """Plot results: first, set up plots."""
-        nb['cells'].append(nbf.v4.new_markdown_cell(text))
-
-        code = f"sns.set()\n" \
-               f"sns.set_style(\"white\")\n" \
-               f"plt.rcParams['font.size'] = 14\n" \
-               f"plt.rcParams['font.weight'] = 'bold'\n" \
-               f"plt.rcParams['xtick.labelsize'] = 16\n" \
-               f"plt.rcParams['ytick.labelsize'] = 16\n" \
-               f"plt.rcParams['axes.labelsize'] = 18\n" \
-               f"plt.rcParams['axes.labelweight'] = 'bold'\n" \
-               f"plt.rcParams['legend.fontsize'] = 14\n" \
-               f"plt.rcParams['figure.figsize'] = [8, 6]\n\n" \
-               f"n_groups: int = len(numpy.unique(all_data['experimental group']))\n" \
-               f"a_palette = sns.color_palette('bright', n_groups)"
-        nb['cells'].append(nbf.v4.new_code_cell(code))
-
-        return nb
-
-    def _save_widget_notebook_meanplots(self, parameters: dict) -> NotebookNode:
-        nb: NotebookNode = nbf.v4.new_notebook()
-        nb['cells'] = []
-
-        text = f"""## Means plots comparing multiple groups.\n""" \
-               f"""You may use *plt.savefig("file_name.ext")* after the code that creates a figure to save the figure. *ext* can be png, svg, etc ..."""
-        nb['cells'].append(nbf.v4.new_markdown_cell(text))
-
-        code = f"@widgets.interact(metric=TIME_PLOTS)\n" \
-               f"def mean_time_plots(metric):\n" \
-               f"    ax = sns.lineplot(x='time (s)', y=metric, hue='experimental group', data=all_data, errorbar='se', err_style='{parameters.get('err_style_value', PJSPlugin.ERR_STYLE_VALUE_BM)}', lw={PJSPlugin.LINE_WIDTH_BM}, palette=a_palette)\n" \
-               f"    ax.legend(frameon=False)\n" \
-               f"    sns.despine()\n" \
-               f"    return"
-        nb['cells'].append(nbf.v4.new_code_cell(code))
-
-        return nb
-
-    def _save_widget_notebook_singleplots(self) -> NotebookNode:
-        nb: NotebookNode = nbf.v4.new_notebook()
-        nb['cells'] = []
-
-        text = f"""## Plot individual curves for each of the experiments.\n""" \
-               f"""You may use *plt.savefig("file_name.ext")* after the code that creates a figure to save the figure. *ext* can be png, svg, etc ..."""
-        nb['cells'].append(nbf.v4.new_markdown_cell(text))
-
-        code = f"@widgets.interact(metric=TIME_PLOTS)\n" \
-               f"def individual_time_plots(metric):\n" \
-               f"    ax = sns.lineplot(x='time (s)', y=metric, hue='experimental group', data=all_data, estimator=None, units='experiment index', lw={PJSPlugin.LINE_WIDTH_BM}, palette=a_palette)\n" \
-               f"    handles, labels = ax.get_legend_handles_labels()\n" \
-               f"    ax.legend(handles=handles[0:], labels=labels[0:], frameon=False)\n" \
-               f"    sns.despine()\n" \
-               f"    \n" \
-               f"    for a_group in {self.group_labels}:\n" \
-               f"        plt.figure()\n" \
-               f"        thedata = all_data[all_data['experimental group'] == a_group]\n" \
-               f"        n_exp: int = len(numpy.unique(thedata['experiment index']).astype(int))\n" \
-               f"        ax = sns.lineplot(x='time (s)', y=metric, hue='experiment index', data=thedata, estimator=None, units='experiment index', lw={PJSPlugin.LINE_WIDTH_BM}, palette=sns.color_palette('husl', n_exp))\n" \
-               f"        ax.legend([str(x) for x in range(n_exp)], frameon=False, title=a_group)\n" \
-               f"        sns.despine()\n" \
-               f"    \n" \
-               f"    return"
-        nb['cells'].append(nbf.v4.new_code_cell(code))
-
-        return nb
-
-    def _save_widget_notebook_boxplots(self) -> NotebookNode:
-        nb: NotebookNode = nbf.v4.new_notebook()
-        nb['cells'] = []
-
-        text = f"""## Box plots for summary metrics.\n""" \
-               f"""You may use *plt.savefig("file_name.ext")* after the code that creates a figure to save the figure. *ext* can be png, svg, etc ..."""
-        nb['cells'].append(nbf.v4.new_markdown_cell(text))
-
-        # The rate constant is the same for all the time points of a given image, so we only take the first
-        # value per image.
-        # sort=False is important to preserve the order of the experimental groups, so that labels in the
-        # plots below are correct.
-        code = f"thedata = all_data.groupby(['experimental group', 'experiment index'], as_index=False, sort=False).first()"
-        nb['cells'].append(nbf.v4.new_code_cell(code))
-
-        code = f"@widgets.interact(metric=BOX_PLOTS)\n" \
-               f"def box_plots(metric):\n"
-        if self.plot_style_value == 'box':
-            code += f"    ax = sns.boxplot(x='experimental group', y=metric, data=thedata, hue='experimental group', legend='brief', dodge=False, whis=100000, palette=a_palette)\n"
-        elif self.plot_style_value == 'violin':
-            code += f"    ax = sns.violinplot(x='experimental group', y=metric, data=thedata, hue='experimental group', legend='brief', dodge=False)\n"
-
-        code += f"    ax.legend(frameon=False)\n" \
-                f"    ax = sns.stripplot(x='experimental group', y=metric, data=thedata, color='k', alpha=0.75, size=6, dodge=False, jitter=0.05)\n" \
-                f"    sns.despine()\n" \
-                f"    return"
-        nb['cells'].append(nbf.v4.new_code_cell(code))
-
-        return nb
-
