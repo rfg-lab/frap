@@ -157,6 +157,7 @@ class PJSPlugin(PJSPluginABC):
         # Background annotations file name.
         self.bg_annotations_filename: str = parameters.get('bg_annotations_filename', PJSPlugin.BG_FILE_NAME)
 
+
         # Find out the roi, bg and image files.
         self.all_rois: List = []
         self.all_bgs: List = []
@@ -339,13 +340,18 @@ class PJSPlugin(PJSPluginABC):
 
         theroicorrected = theroi - thebg
         bgcorrected_prebleach = theroicorrected[:self.index_time_zero].mean()
-        thefrap = (theroicorrected / (theimmean - thebg))
-        prebleach = thefrap[:self.index_time_zero].mean()
-        postbleach = thefrap[self.index_time_zero]
-        normfrap = (thefrap - postbleach) / (prebleach - postbleach)
-        final_results_df.loc['background and photobleaching-corrected pre-bleach fluorescence (dimensionless)', :] = prebleach
-        final_results_df.loc['background-corrected pre-bleach fluorescence (a.u.)', :] = bgcorrected_prebleach
+        for_pbcorrection = (theroicorrected / theimmean)
+        bg_pbcorrected_prebleach = for_pbcorrection[:self.index_time_zero].mean()
+        thenumfrap = theroicorrected-theroicorrected[self.index_time_zero]
+        thedenomfrap = theroicorrected[:self.index_time_zero].mean() - theroicorrected[self.index_time_zero]
+        theimcorrected = theimmean - thebg
+        themultfrap = theimcorrected[:self.index_time_zero].mean() / theimcorrected
+        normfrap = (thenumfrap / thedenomfrap) * themultfrap
+        
         final_results_df.loc['normalized fluorescence (dimensionless)', :] = normfrap
+        final_results_df.loc['background-corrected pre-bleach fluorescence (a.u.)', :] = bgcorrected_prebleach
+        final_results_df.loc['background and photobleaching-corrected pre-bleach fluorescence (dimensionless)', :] = bg_pbcorrected_prebleach
+        
         
         # Now fit the results.
         end_fit: int = normfrap.shape[0]+1 if not self.num_slices_fit else self.index_time_zero+self.num_slices_fit+1
@@ -495,7 +501,7 @@ class PJSPlugin(PJSPluginABC):
                 # whis is the proportion of the IQR past the low and high quartiles to extend the plot whiskers.
                 # Points outside this range will be identified as outliers (and error bars will ignore them).
                 ax = sns.boxplot(x='experimental group', y=a_measurement, data=thedata, hue='experimental group',
-                                 dodge=False,
+                                 legend='brief', dodge=False,
                                  whis=100000, palette=a_palette)
             elif self.plot_style_value == 'violin':
                 ax = sns.violinplot(x='experimental group', y=a_measurement, data=thedata, hue='experimental group',
@@ -711,7 +717,7 @@ class PJSPlugin(PJSPluginABC):
         code = f"@widgets.interact(metric=BOX_PLOTS)\n" \
                f"def box_plots(metric):\n"
         if self.plot_style_value == 'box':
-            code += f"    ax = sns.boxplot(x='experimental group', y=metric, data=thedata, hue='experimental group', dodge=False, whis=100000, palette=a_palette)\n"
+            code += f"    ax = sns.boxplot(x='experimental group', y=metric, data=thedata, hue='experimental group', legend='brief', dodge=False, whis=100000, palette=a_palette)\n"
         elif self.plot_style_value == 'violin':
             code += f"    ax = sns.violinplot(x='experimental group', y=metric, data=thedata, hue='experimental group', legend='brief', dodge=False)\n"
 
