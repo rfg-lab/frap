@@ -1,13 +1,13 @@
 [![GPLv3 License](https://img.shields.io/badge/License-GPL%20v3-yellow.svg)](https://opensource.org/licenses/GPL-3.0)
 
-# FRAP (a [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) plugin)
+# FRAP (a [**PyJAMAS**](https://github.com/rfg-lab/pyjamas) plugin)
 
 ## Installation
-This plugin requires [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) version 2026.7.2 or a more recent one.
+This plugin requires [**PyJAMAS**](https://github.com/rfg-lab/pyjamas) version 2026.7.2 or a more recent one.
 
-Download this repository. Run [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) and select **Plugins**>**Install plugin ...**. Navigate to the location of **frap.py** and select the file. The plugin should be available under the **Plugins** menu.
+Download this repository. Run [**PyJAMAS**](https://github.com/rfg-lab/pyjamas) and select **Plugins**>**Install plugin ...**. Navigate to the location of **frap.py** and select the file. The plugin should be available under the **Plugins** menu.
 
-Alternatively, you  may move the entire folder containing  **frap.py** into the *plugins* folder under the [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/) installation that you are using. When you restart [**PyJAMAS**](https://bitbucket.org/rfg_lab/pyjamas/src/master/), the plugin should be available under the **Plugins** menu. 
+Alternatively, you  may move the entire folder containing  **frap.py** into the *plugins* folder under the [**PyJAMAS**](https://github.com/rfg-lab/pyjamas) installation that you are using. When you restart [**PyJAMAS**](https://github.com/rfg-lab/pyjamas), the plugin should be available under the **Plugins** menu. 
 
 ## Use
 Start by annotating the images: you need an annotation file containing the FRAP region of interest (annotated with a polyline) and a second file containing a background region for intensity normalization (also annotated with a polyline): 
